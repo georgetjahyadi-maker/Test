@@ -45,9 +45,9 @@ const MAP = {
     { n: 'Gresik', x: .45, y: .16, p: 4, q: 'Originally it was a barren stretch of shore. Because people from China came and established a settlement there, it came to be called the New Village.', w: 'Ma Huan', img: 'gresik' },
     { n: 'Surabaya', x: .80, y: .10, p: 5, q: 'In its harbour is an island thickly covered with trees, on which tens of thousands of long-tailed monkeys gather.', w: 'Ma Huan', img: 'surabaya' },
     { n: 'Canggu', x: .55, y: .37, p: 6, q: 'From Surabaya, travelling seventy or eighty li by small boat, one arrives at a landing place called Zhanggu.', w: 'Ma Huan', img: 'canggu' },
-    { n: 'Majapahit', x: .62, y: .60, p: 7, q: 'Going ashore and travelling southwest for a day and a half, one reaches Majapahit, the place where the king resides.', w: 'Ma Huan', img: 'palace' }
+    { n: 'Majapahit', x: .57, y: .55, p: 7, q: 'Going ashore and travelling southwest for a day and a half, one reaches Majapahit, the place where the king resides.', w: 'Ma Huan', img: 'palace' }
   ],
-  route: [[.02, .04], [.08, .1], [.18, .09], [.32, .08], [.44, .12], [.58, .07], [.72, .11], [.78, .17], [.80, .22], [.74, .27], [.66, .31], [.60, .34], [.55, .38], [.53, .45], [.57, .52], [.60, .62]]
+  route: [[.02, .04], [.08, .1], [.18, .09], [.32, .08], [.44, .12], [.58, .07], [.72, .11], [.78, .17], [.80, .22], [.74, .27], [.66, .31], [.60, .34], [.55, .38], [.53, .45], [.56, .51], [.57, .55]]
 };
 window.JAVA_MAP = MAP; // the page reads places from here to build its list
 
@@ -55,12 +55,12 @@ function initMap(box) {
   const canvas = box.querySelector('canvas');
   const r = makeRenderer(canvas);
   const scene = new T.Scene();
-  scene.background = new T.Color(0x0f1424);
-  scene.fog = new T.Fog(0x0f1424, 40, 80);
+  scene.background = new T.Color(0x9fb8c4);
+  scene.fog = new T.Fog(0x9fb8c4, 38, 90);
   const cam = new T.PerspectiveCamera(42, 1.5, .1, 200);
   cam.position.set(0, 19, 21);
   const ctl = new T.OrbitControls(cam, canvas);
-  ctl.target.set(0, 0, 1.5); ctl.enableDamping = true; ctl.maxPolarAngle = 1.35; ctl.minDistance = 6; ctl.maxDistance = 40;
+  ctl.target.set(0, 0, 1.5); ctl.enableDamping = true; ctl.maxPolarAngle = 1.2; ctl.minDistance = 6; ctl.maxDistance = 40;
   ctl.enablePan = true; ctl.screenSpacePanning = false;
   ctl.autoRotate = !reduce; ctl.autoRotateSpeed = .25;
   canvas.addEventListener('pointerdown', () => ctl.autoRotate = false);
@@ -72,7 +72,7 @@ function initMap(box) {
   const geo = new T.PlaneGeometry(W, H, SX, SY); geo.rotateX(-Math.PI / 2);
   const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .95 });
   const land = new T.Mesh(geo, mat); scene.add(land);
-  const water = new T.Mesh(new T.PlaneGeometry(W * 1.6, H * 1.6), new T.MeshStandardMaterial({ color: 0x2d6b8a, transparent: true, opacity: .28, roughness: .2, metalness: .3 }));
+  const water = new T.Mesh(new T.PlaneGeometry(W * 6, H * 6), new T.MeshStandardMaterial({ color: 0x2d6b8a, transparent: true, opacity: .28, roughness: .2, metalness: .3 }));
   water.rotation.x = -Math.PI / 2; water.position.y = .005; scene.add(water);
   // a frame of dark "table" beyond the paper so edges feel finished
   const base = new T.Mesh(new T.BoxGeometry(W + .6, .6, H + .6), new T.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 }));
@@ -95,7 +95,7 @@ function initMap(box) {
       const u = i / SX, v = j / SY;
       const sea = v < .3 && B > R + 8 && B >= G - 12 ? 1 : 0;
       const cone = (cu, cv, rad, ht) => { const d = Math.hypot((u - cu) * 1.5, v - cv) / rad; return d < 1 ? ht * (1 - d) ** 1.6 : 0 };
-      let h = sea ? -.012 : .1 + cone(.75, .86, .2, 2.6) + cone(.46, .9, .12, 1.4) + Math.max(0, v - .8) * 1.2 + (1 - (R + G + B) / 765) * .06;
+      let h = sea ? -.012 : .1 + cone(.75, .86, .2, 1.5) + cone(.46, .9, .12, .8) + Math.max(0, v - .82) * .7 + (1 - (R + G + B) / 765) * .06;
       hm[k] = h;
     }
     // smooth twice
@@ -210,13 +210,13 @@ const STOPS = [
   { k: 'court', t: 'The first courtyard', pos: [-14, 1.7, 30], look: [0, 6, 0],
     q: 'Inside are successive gates, and everything is very neat and clean.',
     n: 'Beyond the first court, a roofed brick gate (paduraksa) like Bajang Ratu leads to the inner court.' },
-  { k: 'hall', t: 'Up into a raised hall', pos: [0, 7.3, -30.5], look: [0, 6.4, -42],
+  { k: 'hall', t: 'Up into a raised hall', pos: [0, 7.3, -31], look: [0, 6.3, -42.5],
     q: 'The buildings are raised like towers, three or four zhang high. Boards are laid down and covered with fine rattan mats or mats woven with floral patterns, upon which people sit cross-legged. The roofs are covered with split or overlapping hardwood boards used as tiles.',
     n: 'You are standing on the board floor, about six metres up. The roof ridge is roughly eleven metres above the court.' },
-  { k: 'palace', t: 'The king goes out', pos: [10, 2.2, 12], look: [-2, 2, 60],
+  { k: 'palace', t: 'The king goes out', pos: [9, 2.6, 41], look: [0, 1.6, 30],
     q: 'He goes barefoot; when he goes out, he rides in an ox-drawn carriage or on an elephant.',
     n: 'The ox-carriage waits in the first court, facing the gates.' },
-  { k: 'pool', t: 'The great pool', pos: [-70, 3, 30], look: [-95, 0, -20],
+  { k: 'pool', t: 'The great pool', pos: [-48, 7, 40], look: [-100, 0, 0],
     q: 'The houses in which ordinary people live are thatched with grass. All have brick-built platforms or storage structures three or four chi high, in which they keep their household property and utensils; they live, sit and sleep on top of them.',
     n: 'Ma Huan does not mention it, but Trowulan has a huge brick-lined reservoir, Kolam Segaran. Commoners’ houses stand on brick platforms around it, as he describes.' }
 ];
@@ -226,7 +226,7 @@ function initPalace(box) {
   const canvas = box.querySelector('canvas');
   const r = makeRenderer(canvas);
   const scene = new T.Scene();
-  scene.background = new T.Color(0xbcd3e6);
+  scene.background = (() => { const t = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5f8fc0'); gr.addColorStop(.6, '#a9c6dc'); gr.addColorStop(1, '#e6dcc4'); g.fillStyle = gr; g.fillRect(0, 0, w, h) }); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t })();
   scene.fog = new T.Fog(0xcfdde6, 90, 330);
   const cam = new T.PerspectiveCamera(60, 1.5, .1, 800);
 
@@ -255,12 +255,12 @@ function initPalace(box) {
     }
   });
   const earth = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#b99a72'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2500; i++) { const s = 150 + rnd() * 60 | 0; g.fillStyle = `rgba(${s},${s * .82 | 0},${s * .6 | 0},.5)`; g.fillRect(rnd() * w, rnd() * h, 2, 2) }
+    g.fillStyle = '#a3845e'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2500; i++) { const s = 130 + rnd() * 50 | 0; g.fillStyle = `rgba(${s},${s * .8 | 0},${s * .58 | 0},.35)`; g.fillRect(rnd() * w, rnd() * h, 2, 2) }
   }, [18, 18]);
   const grass = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#5f7f3a'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4000; i++) { const s = rnd(); g.fillStyle = `rgba(${60 + s * 60 | 0},${100 + s * 50 | 0},${40 + s * 20 | 0},.6)`; g.fillRect(rnd() * w, rnd() * h, 2, 3) }
+    g.fillStyle = '#56693a'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4000; i++) { const s = rnd(); g.fillStyle = `rgba(${60 + s * 40 | 0},${90 + s * 30 | 0},${40 + s * 15 | 0},.3)`; g.fillRect(rnd() * w, rnd() * h, 2, 3) }
   }, [60, 60]);
   const thatch = canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = '#9b7a43'; g.fillRect(0, 0, w, h);
@@ -275,7 +275,8 @@ function initPalace(box) {
     thatch: new T.MeshStandardMaterial({ map: thatch, roughness: 1 }),
     gold: new T.MeshStandardMaterial({ color: 0xd9a93a, metalness: .7, roughness: .35 }),
     leaf: new T.MeshStandardMaterial({ color: 0x3f6b2a, roughness: .9, side: T.DoubleSide }),
-    trunk: new T.MeshStandardMaterial({ color: 0x6d5a45, roughness: 1 })
+    trunk: new T.MeshStandardMaterial({ color: 0x6d5a45, roughness: 1 }),
+    darkbrick: new T.MeshStandardMaterial({ color: 0x5a2416, roughness: .95 })
   };
   const add = (geo, m, x, y, z, ry) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); if (ry) o.rotation.y = ry; o.castShadow = o.receiveShadow = true; scene.add(o); return o };
   const box3 = (w, h, d, m, x, y, z, ry) => {
@@ -314,11 +315,36 @@ function initPalace(box) {
     [-1, 1].forEach(s => {
       let y = 0;
       [[6, 3, 7], [5.2, 3, 6], [4.4, 2.6, 5.2], [3.6, 2.2, 4.4], [2.8, 1.8, 3.6], [2, 1.4, 2.8], [1.2, 1.2, 2]].forEach(([w, h, d]) => {
-        box3(w, h, d, mat.brick, s * (2 + w / 2), y, z); y += h;
+        box3(w, h, d, mat.brick, s * (2 + w / 2), y, z);
+        box3(w + .3, .25, d + .3, mat.brick, s * (2 + w / 2), y + h - .1, z); // ledge at each step
+        if (w > 2) box3(w * .5, h * .55, .12, mat.darkbrick, s * (2 + w / 2), y + h * .2, z + d / 2 + .02); // recessed panel
+        y += h;
       });
+      box3(6.4, 1.1, 7.4, mat.darkbrick, s * 5, 0, z); // darker base band
+      guard(s * 3.3, z + 4.5);
     });
   }
+  function figure(x, z, cloth, seated, crown, ry) {
+    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0; scene.add(g);
+    const skin = new T.MeshStandardMaterial({ color: 0x7a4e32, roughness: .8 });
+    const cm = new T.MeshStandardMaterial({ color: cloth, roughness: .9 });
+    const add2 = (geo, m, a, b, c) => { const o = new T.Mesh(geo, m); o.position.set(a, b, c); o.castShadow = true; g.add(o); return o };
+    if (seated) { add2(new T.CylinderGeometry(.3, .45, .45, 10), cm, 0, .22, 0); add2(new T.CylinderGeometry(.16, .2, .55, 8), skin, 0, .72, 0); add2(new T.SphereGeometry(.14, 10, 8), skin, 0, 1.1, 0); if (crown) add2(new T.TorusGeometry(.13, .04, 6, 14), mat.gold, 0, 1.22, 0).rotation.x = Math.PI / 2 }
+    else { add2(new T.CylinderGeometry(.2, .28, .95, 8), cm, 0, .48, 0); add2(new T.CylinderGeometry(.15, .19, .65, 8), skin, 0, 1.28, 0); add2(new T.SphereGeometry(.13, 10, 8), skin, 0, 1.72, 0); }
+    return g;
+  }
+  function guard(x, z) {
+    const g = figure(x, z, 0x2f3a5c, false, false, 0);
+    const sh = new T.Mesh(new T.CylinderGeometry(.42, .42, .06, 16), new T.MeshStandardMaterial({ color: 0x6b4428 })); sh.rotation.x = Math.PI / 2; sh.position.set(.3, 1.1, .25); g.add(sh);
+    const sp = new T.Mesh(new T.CylinderGeometry(.03, .03, 2.8, 6), mat.wood); sp.position.set(-.3, 1.4, 0); g.add(sp);
+  }
+  function banyan(x, z) {
+    add(new T.CylinderGeometry(1.1, 1.8, 9, 10), mat.trunk, x, 4.5, z);
+    const cm = new T.MeshStandardMaterial({ color: 0x2c4420, roughness: 1, flatShading: true }); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, o = add(new T.IcosahedronGeometry(3.5 + rnd() * 2, 1), cm, x + Math.cos(a) * 5, 10.5 + rnd() * 3, z + Math.sin(a) * 5); o.scale.y = .6 }
+    for (let i = 0; i < 10; i++) add(new T.CylinderGeometry(.08, .08, 9, 5), mat.trunk, x + (rnd() - .5) * 8, 4.5, z + (rnd() - .5) * 8);
+  }
   splitGate(OZ);
+  banyan(-26, OZ + 10); banyan(27, OZ + 13);
 
   /* inner wall with roofed gate (paduraksa) at z = 0 */
   box3(OX - 3, WH - 2, WT, mat.brick, -(OX + 3) / 2, 0, 0);
@@ -351,10 +377,16 @@ function initPalace(box) {
     roof.rotation.y = Math.PI / 4; roof.scale.set((w + 4) / 1.414, rh, (d + 4) / 1.414);
     roof.material.side = T.DoubleSide;
     put(new T.BoxGeometry(.5, .5, .5), mat.gold, 0, ridge + .1, 0);
-    if (withPeople) for (let i = 0; i < 8; i++) {
-      const px = -w / 3 + (i % 4) * w / 4.5, pz = -d / 4 + Math.floor(i / 4) * d / 2.5;
-      put(new T.CylinderGeometry(.22, .35, .8, 8), new T.MeshStandardMaterial({ color: [0x8a2f20, 0x2f4d6b, 0x6b5a2a][i % 3] }), px, floor + .6, pz);
-      put(new T.SphereGeometry(.17, 10, 8), new T.MeshStandardMaterial({ color: 0x8a5a3a }), px, floor + 1.15, pz);
+    if (withPeople) {
+      const cloths = [0x7a2e1e, 0x2f3a5c, 0x8a5a2a, 0x5a2a3a];
+      for (let i = 0; i < 12; i++) {
+        const side = i % 2 ? 1 : -1, row = Math.floor(i / 2);
+        const f = figure(side * (2.2 + (row % 2) * 1.4), -d / 2 + 3 + row * 1.3 + 2, cloths[i % 4], true, false, side * Math.PI / 2);
+        g.remove(f); f.position.y = floor + .2; f.position.x = side * (2.2 + (row % 3) * 1.2); f.position.z = -d / 2 + 4 + Math.floor(row / 2) * 2.2; g.add(f);
+      }
+      put(new T.BoxGeometry(5, .4, 3), mat.darkwood, 0, floor + .4, -d / 2 + 1.8); // dais
+      put(new T.BoxGeometry(4.4, .05, 2.6), new T.MeshStandardMaterial({ color: 0x9a3a22 }), 0, floor + .62, -d / 2 + 1.8);
+      const k = figure(0, 0, 0xa8432a, true, true, 0); g.remove(k); k.position.set(0, floor + .62, -d / 2 + 1.8); k.scale.setScalar(1.25); g.add(k);
     }
     return g;
   }
@@ -383,6 +415,8 @@ function initPalace(box) {
       [[-.3, 2.5], [.3, 2.5], [-.3, 3.9], [.3, 3.9]].forEach(([b, c]) => p(new T.CylinderGeometry(.09, .09, .8, 6), ox, a + b, .4, c)) });
     p(new T.BoxGeometry(.15, .15, 3), mat.wood, 0, 1.4, 2.2);
   })(0, 30);
+  { const k = figure(0, 29.6, 0xa8432a, true, true, 0); k.position.y = 1.45; }
+  [[-3, 33], [3, 33], [-3, 27], [3, 27]].forEach(([x, z]) => guard(x, z));
 
   /* palms */
   function palm(x, z, h) {
@@ -413,6 +447,7 @@ function initPalace(box) {
   for (let i = 0; i < 70; i++) {
     const a = rnd() * Math.PI * 2, d = 62 + rnd() * 130, x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (x < -50 && x > -150 && z > -38 && z < 38) continue;
+    if (Math.abs(x) < 16 && z > 40) continue; // keep the approach to the gate clear
     palm(x, z, 8 + rnd() * 7);
   }
   [[-20, 45], [20, 45], [-36, 8], [36, 8], [-12, -48], [12, -48]].forEach(([x, z]) => palm(x, z, 9 + rnd() * 4));
@@ -424,10 +459,13 @@ function initPalace(box) {
     box3(2, 1, d, mat.brick, cx - w / 2 - 1, 0, cz); box3(2, 1, d, mat.brick, cx + w / 2 + 1, 0, cz);
     const wtr = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshStandardMaterial({ color: 0x3f6f6a, roughness: .15, metalness: .4, transparent: true, opacity: .9 }));
     wtr.rotation.x = -Math.PI / 2; wtr.position.set(cx, .5, cz); scene.add(wtr); STOPS.water = wtr;
+    const lot = new T.MeshStandardMaterial({ color: 0x3d6b2a, roughness: .8 }), pink = new T.MeshStandardMaterial({ color: 0xe8a0b4 });
+    for (let i = 0; i < 70; i++) { const lx = cx + (rnd() - .5) * w * .9, lz = cz + (rnd() - .5) * d * .9; const pd = new T.Mesh(new T.CircleGeometry(.6 + rnd() * .7, 12), lot); pd.rotation.x = -Math.PI / 2; pd.position.set(lx, .53, lz); scene.add(pd); if (rnd() < .3) { const fl = new T.Mesh(new T.ConeGeometry(.22, .35, 6), pink); fl.position.set(lx + .2, .7, lz); scene.add(fl) } }
     for (let s = 0; s < 4; s++) box3(8, .25, 1, mat.brick, cx + w / 2 - 6, .9 - s * .22, cz + d / 2 - .5 - s);
     void depth;
   })(-98, 0, 90, 60);
 
+  scene.traverse(o => { const m = o.material; if (m && m.color && !m.map && !m.userData.lin) { m.color.convertSRGBToLinear(); m.userData.lin = 1 } });
   /* camera, look and walk controls */
   const s0 = STOPS[0];
   cam.position.set(...s0.pos);
@@ -461,10 +499,10 @@ function initPalace(box) {
   let raf = 0, last = performance.now();
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const last0 = last, dt = Math.min(.05, (now - last) / 1000); last = now;
     fit(r, cam, canvas);
     if (tw) {
-      tw.k = Math.min(1, tw.k + dt / tw.dur); const e = tw.k < .5 ? 4 * tw.k ** 3 : 1 - (-2 * tw.k + 2) ** 3 / 2;
+      tw.k = Math.min(1, tw.k + Math.min(.3, (now - last0) / 1000) / tw.dur); const e = tw.k < .5 ? 4 * tw.k ** 3 : 1 - (-2 * tw.k + 2) ** 3 / 2;
       cam.position.lerpVectors(tw.from, tw.to, e);
       const arc = Math.sin(e * Math.PI) * Math.min(25, tw.from.distanceTo(tw.to) * .15); cam.position.y += arc;
       yaw = tw.fy + tw.dy * e; pitch = tw.fp + (tw.tp - tw.fp) * e;
