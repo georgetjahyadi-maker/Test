@@ -18,7 +18,7 @@ let seed = 11;
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
 function makeRenderer(canvas) {
-  const r = new T.WebGLRenderer({ canvas, antialias: true });
+  const r = new T.WebGLRenderer({ canvas, antialias: devicePixelRatio < 1.5 });
   r.setPixelRatio(Math.min(devicePixelRatio, 2));
   r.outputEncoding = T.sRGBEncoding;
   r.shadowMap.enabled = true;
@@ -29,7 +29,9 @@ function fit(r, cam, canvas) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   if (canvas.width !== Math.round(w * r.getPixelRatio()) || canvas.height !== Math.round(h * r.getPixelRatio())) {
-    r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    r.setSize(w, h, false); cam.aspect = w / h;
+    if (cam.userData.baseFov) cam.fov = cam.aspect < 1.3 ? Math.min(75, 2 * Math.atan(Math.tan(cam.userData.baseFov / 2 * Math.PI / 180) * 1.3 / cam.aspect) * 180 / Math.PI) : cam.userData.baseFov;
+    cam.updateProjectionMatrix();
   }
 }
 function webglOK() {
@@ -57,7 +59,7 @@ function initMap(box) {
   const scene = new T.Scene();
   scene.background = new T.Color(0x9fb8c4);
   scene.fog = new T.Fog(0x9fb8c4, 38, 90);
-  const cam = new T.PerspectiveCamera(42, 1.5, .1, 200);
+  const cam = new T.PerspectiveCamera(42, 1.5, .1, 200); cam.userData.baseFov = 42;
   cam.position.set(0, 19, 21);
   const ctl = new T.OrbitControls(cam, canvas);
   ctl.target.set(0, 0, 1.5); ctl.enableDamping = true; ctl.maxPolarAngle = 1.2; ctl.minDistance = 6; ctl.maxDistance = 40;
@@ -111,6 +113,9 @@ function initMap(box) {
     pos.needsUpdate = true; geo.computeVertexNormals();
     heightAt = (u, v) => hm[Math.round(v * SY) * (SX + 1) + Math.round(u * SX)] * 2.2;
     placeMarkers();
+    const rpts = curve.getSpacedPoints(300).map(p => { p.y = Math.max(0, heightAt(p.x / W + .5, p.z / H + .5)) + .06; return p });
+    path.geometry.dispose(); path.geometry = new T.TubeGeometry(new T.CatmullRomCurve3(rpts), 300, .04, 6, false); path.position.y = 0;
+    setShip(0);
     box.classList.add('ready');
   };
   img.src = 'img/map.jpg';
@@ -138,7 +143,7 @@ function initMap(box) {
   const ship = new T.Group();
   const hull = new T.Mesh(new T.BoxGeometry(.9, .22, .32), new T.MeshStandardMaterial({ color: 0x5a3a22 })); hull.position.y = .14; ship.add(hull);
   const sailM = new T.MeshStandardMaterial({ color: 0xa8432a, side: T.DoubleSide });
-  [-.25, .05, .3].forEach((x, i) => { const s = new T.Mesh(new T.PlaneGeometry(.32, .55 - i * .08), sailM); s.position.set(x, .55, 0); s.rotation.y = Math.PI / 2; ship.add(s) });
+  [-.25, .05, .3].forEach((x, i) => { const s = new T.Mesh(new T.PlaneGeometry(.36, .7 - i * .1), sailM); s.position.set(x, .6, 0); s.rotation.y = .5; ship.add(s) });
   ship.scale.setScalar(1.4); scene.add(ship);
   const curve = new T.CatmullRomCurve3(MAP.route.map(([u, v]) => toWorld(u, v)));
   const path = new T.Mesh(new T.TubeGeometry(curve, 200, .04, 6, false), new T.MeshBasicMaterial({ color: 0xe3b44f, transparent: true, opacity: .75 }));
@@ -170,14 +175,14 @@ function initMap(box) {
   let raf = 0, last = performance.now();
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const dt = Math.min(.3, (now - last) / 1000); last = now;
     fit(r, cam, canvas);
     if (tw) {
       tw.k = Math.min(1, tw.k + dt / 1.2); const e = tw.k < .5 ? 2 * tw.k * tw.k : 1 - (-2 * tw.k + 2) ** 2 / 2;
       ctl.target.lerpVectors(tw.t0, tw.t1, e); cam.position.lerpVectors(tw.c0, tw.c1, e);
       if (tw.k >= 1) tw = null;
     }
-    if (sailing) { st = Math.min(1, st + dt / 14); setShip(st); if (st >= 1) sailing = 0; }
+    if (sailing) { st = Math.min(1, st + dt / 16); setShip(st); const off = cam.position.clone().sub(ctl.target); ctl.target.lerp(ship.position, Math.min(1, dt * 2)); cam.position.copy(ctl.target).add(off.setLength(Math.max(9, Math.min(off.length(), 14)))); if (st >= 1) sailing = 0; }
     water.material.opacity = .24 + Math.sin(now / 1400) * .04;
     markers.forEach(m => { m.ball.position.y = 1.5 + Math.sin(now / 500 + m.p.x * 9) * .08; });
     ctl.update();
@@ -185,8 +190,8 @@ function initMap(box) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     markers.forEach(m => {
       v3.copy(m.g.position); v3.y += 1.9; v3.project(cam);
-      const vis = v3.z < 1;
-      m.lab.style.transform = `translate(${(v3.x * .5 + .5) * w}px,${(-v3.y * .5 + .5) * h}px) translate(-50%,-100%)`;
+      const sx = (v3.x * .5 + .5) * w, sy = (-v3.y * .5 + .5) * h, vis = v3.z < 1 && sx > -40 && sx < w + 40 && sy > 0 && sy < h + 40;
+      m.lab.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`;
       m.lab.style.visibility = vis ? 'visible' : 'hidden';
     });
   }
@@ -207,10 +212,10 @@ const STOPS = [
   { k: 'gate', t: 'The outer split gate', pos: [4, 1.7, 88], look: [0, 4, 55],
     q: 'Inside are successive gates, and everything is very neat and clean.',
     n: 'Split gates (candi bentar) such as Wringin Lawang still stand at Trowulan: two mirrored brick halves with nothing above the passage.' },
-  { k: 'court', t: 'The first courtyard', pos: [-14, 1.7, 30], look: [0, 6, 0],
+  { k: 'court', t: 'The first courtyard', pos: [-24, 1.7, 20], look: [0, 8, 0],
     q: 'Inside are successive gates, and everything is very neat and clean.',
     n: 'Beyond the first court, a roofed brick gate (paduraksa) like Bajang Ratu leads to the inner court.' },
-  { k: 'hall', t: 'Up into a raised hall', pos: [0, 7.3, -31], look: [0, 6.3, -42.5],
+  { k: 'hall', t: 'Up into a raised hall', pos: [0, 7.3, -29], look: [0, 6.2, -42.5],
     q: 'The buildings are raised like towers, three or four zhang high. Boards are laid down and covered with fine rattan mats or mats woven with floral patterns, upon which people sit cross-legged. The roofs are covered with split or overlapping hardwood boards used as tiles.',
     n: 'You are standing on the board floor, about six metres up. The roof ridge is roughly eleven metres above the court.' },
   { k: 'palace', t: 'The king goes out', pos: [9, 2.6, 41], look: [0, 1.6, 30],
@@ -227,13 +232,13 @@ function initPalace(box) {
   const r = makeRenderer(canvas);
   const scene = new T.Scene();
   scene.background = (() => { const t = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5f8fc0'); gr.addColorStop(.6, '#a9c6dc'); gr.addColorStop(1, '#e6dcc4'); g.fillStyle = gr; g.fillRect(0, 0, w, h) }); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t })();
-  scene.fog = new T.Fog(0xcfdde6, 90, 330);
+  scene.fog = new T.Fog(0xe6dcc4, 90, 330);
   const cam = new T.PerspectiveCamera(60, 1.5, .1, 800);
 
   scene.add(new T.HemisphereLight(0xfff4e0, 0x5a4630, .75));
   const sun = new T.DirectionalLight(0xffe0b0, 1.25);
   sun.position.set(-80, 120, 60); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, far: 400 });
   scene.add(sun);
 

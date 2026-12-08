@@ -99,7 +99,7 @@ label{font-size:15px;color:var(--soft)}
 .three canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .three .flat{display:none}
 .three.no3d .flat{display:block}.three.no3d canvas,.three.no3d .tools,.three.no3d .pad,.three.no3d .hint{display:none}
-.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:clip}
 .lab{position:absolute;left:0;top:0;pointer-events:auto;background:rgba(15,20,36,.88);border:1px solid var(--gold);color:var(--ink);border-radius:16px;padding:4px 12px;min-height:32px;font:15px Marcellus,serif;cursor:pointer;white-space:nowrap}
 .lab.on,.lab:hover{background:var(--gold);color:#1a1206}
 .tools{position:absolute;z-index:4;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap}
@@ -107,6 +107,7 @@ label{font-size:15px;color:var(--soft)}
 .pad{position:absolute;z-index:4;right:14px;bottom:36px;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:4px}
 .pad button{border-radius:10px;border:1px solid rgba(255,255,255,.5);background:rgba(15,20,36,.7);color:#fff;font-size:20px;touch-action:none;cursor:pointer}
 .pad [data-mv=f]{grid-column:2}.pad [data-mv=l]{grid-column:1;grid-row:2}.pad [data-mv=b]{grid-column:2;grid-row:2}.pad [data-mv=r]{grid-column:3;grid-row:2}
+.three .pad~.hint{right:180px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:14px}
 .card img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}
 .card .in{padding:14px 18px}
@@ -302,7 +303,7 @@ label{font-size:15px;color:var(--soft)}
   <img class="flat" src="img/aerial.jpg" alt="Painted aerial view of the walled royal compound">
   <div class="tools"><button class="ib" id="tprev">‹ Stop</button><button class="ib" id="tnext">Next stop ›</button></div>
   <div class="pad" aria-label="Walk controls"><button data-mv="f" aria-label="Walk forward">↑</button><button data-mv="l" aria-label="Turn left">←</button><button data-mv="b" aria-label="Walk back">↓</button><button data-mv="r" aria-label="Turn right">→</button></div>
-  <div class="hint">Drag to look · click, then W A S D or arrows to walk (Shift runs) · scroll to fly</div>
+  <div class="hint" id="phint">Drag to look · click, then W A S D or arrows to walk (Shift runs) · scroll to fly</div>
  </div>
  <div class="page">
   <p class="where">The royal compound · a model built from Ma Huan's measurements</p>
@@ -315,9 +316,9 @@ label{font-size:15px;color:var(--soft)}
 </section>
 
 <section class="sp" data-t="The kris" data-r="5">
- <div class="scene" style="--g:linear-gradient(#5a4a3a,#16120e)"><img src="img/kris.jpg" alt="A Javanese kris with patterned steel blade and carved hilt">
+ <div class="scene" style="--g:linear-gradient(#5a4a3a,#16120e)"><img style="object-position:75% 50%" src="img/kris.jpg" alt="A Javanese kris with patterned steel blade and carved hilt">
   <button class="hs" style="left:38%;top:55%" data-q="They are made from superior patterned steel, of the kinds called 'hare's hair' and 'snowflake.'" data-w="Ma Huan">1</button>
-  <button class="hs" style="left:60%;top:22%" data-q="The handles are made of gold, rhinoceros horn or ivory, carved in the likeness of human figures or demonic faces, with exceedingly fine workmanship." data-w="Ma Huan">2</button>
+  <button class="hs" style="left:90%;top:30%" data-q="The handles are made of gold, rhinoceros horn or ivory, carved in the likeness of human figures or demonic faces, with exceedingly fine workmanship." data-w="Ma Huan">2</button>
   <div class="pop"></div>
   <div class="cap"><b>The bu-la-tou</b>From a child of three to a man of a hundred, every man carries one.</div>
  </div>
@@ -670,6 +671,7 @@ document.getElementById('tprev').onclick=()=>goStop(curStop-1);
 document.querySelector('[data-3d=palace]').addEventListener('built',e=>{palApi=e.detail});
 goStop(0);
 
+if(matchMedia('(pointer:coarse)').matches)document.getElementById('phint').textContent='Drag to look · arrows to walk';
 /* gentle 3D tilt on the paintings */
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.querySelectorAll('.scene:not(.three)').forEach(sc=>{
  const im=sc.querySelector('img');if(!im)return;
