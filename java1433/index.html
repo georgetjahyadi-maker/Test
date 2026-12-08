@@ -95,6 +95,33 @@ label{font-size:15px;color:var(--soft)}
 .startb{margin-top:18px;background:var(--gold);color:#1a1206;border:0;border-radius:26px;min-height:48px;padding:0 24px;font-size:17px;cursor:pointer}
 .sc{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;border-radius:8px}
 .sc svg{flex:0 0 100%;scroll-snap-align:start;height:220px;background:#e9dcbc;border-radius:8px}
+.inl{margin:18px 0;border-radius:10px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+.inl img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
+.inl figcaption{padding:10px 14px;font-size:14px;color:var(--soft)}
+.strip{mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);padding-inline:12px}
+.strip .grp{flex:none;align-self:center;font-size:12px;color:var(--brick);padding:0 4px 0 10px;border-left:1px solid var(--line);white-space:nowrap}
+.strip .grp:first-child{border-left:0}
+.cnt{font-size:14px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums;align-self:center;padding:0 4px}
+.route button{flex:1;display:flex;align-items:center;gap:6px;font:13px "Source Serif 4",serif;color:var(--soft);white-space:nowrap;min-width:max-content;background:none;border:0;padding:0;cursor:pointer;min-height:44px}
+.route button::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid var(--soft);flex:none}
+.route button::after{content:"";flex:1;height:2px;background:var(--line);min-width:14px;margin:0 6px}
+.route button:last-child::after{display:none}
+.route button.on{color:var(--ink)}
+.route button.on::before{background:var(--gold);border-color:var(--gold)}
+.route button.here{color:var(--gold)}
+.route button.here::before{box-shadow:0 0 0 4px rgba(227,180,79,.3)}
+.route button:hover{color:var(--gold)}
+.route .rt{flex:none;font-size:12px;color:var(--brick);margin-right:10px;white-space:nowrap}
+.nextc{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:30px;padding:16px 18px;border:1px solid var(--gold);border-radius:10px;background:var(--panel);color:var(--ink);font:18px Marcellus,serif;cursor:pointer;min-height:56px;text-align:left}
+.nextc small{display:block;font:13px "Source Serif 4",serif;color:var(--soft)}
+.nextc:hover{background:color-mix(in srgb,var(--gold) 15%,var(--panel))}
+.hs[data-l]::after{content:attr(data-l);position:absolute;left:50%;top:calc(100% + 6px);translate:-50% 0;white-space:nowrap;background:rgba(15,20,36,.92);border:1px solid var(--gold);border-radius:6px;padding:2px 8px;font:13px "Source Serif 4",serif;opacity:0;pointer-events:none;transition:opacity .2s}
+.hs[data-l]:hover::after,.hs[data-l]:focus-visible::after{opacity:1}
+@media(hover:none){.hs[data-l]::after{opacity:1}}
+.recon,.note{font-size:14.5px}
+.auth{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 4px}
+.auth span{font-size:15px;color:var(--soft)}
+.sc img{flex:0 0 100%;scroll-snap-align:start;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:8px;display:block}
 .three::after{display:none}
 .three canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 .three .flat{display:none}
@@ -119,7 +146,7 @@ label{font-size:15px;color:var(--soft)}
 .mstatus{position:absolute;z-index:5;left:50%;top:14px;translate:-50% 0;max-width:min(440px,60%);background:rgba(15,20,36,.88);border:1px solid var(--gold);border-radius:10px;padding:8px 14px;font-size:15px;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
 .mstatus.on{opacity:1}
 .box3d:fullscreen{width:100vw;height:100vh}
-@media(max-width:600px){.three .hint{display:none}.mgrid{grid-template-columns:repeat(3,36px)}.mnav button{min-width:36px;min-height:36px}.mstatus{top:auto;bottom:40px;max-width:90%;font-size:14px}.three .mmap{bottom:auto;top:62px;width:110px}}
+@media(max-width:600px){.route button{flex:0 0 auto;font-size:0;gap:0}.route button::after{min-width:10px;margin:0 3px}.route button.here{font-size:13px;gap:6px}.route .rt{display:none}.three .hint{display:none}.mgrid{grid-template-columns:repeat(3,36px)}.mnav button{min-width:36px;min-height:36px}.mstatus{top:auto;bottom:40px;max-width:90%;font-size:14px}.three .mmap{bottom:auto;top:62px;width:110px}}
 .three .pad~.hint{right:180px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:14px}
 .card img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}
@@ -141,13 +168,14 @@ label{font-size:15px;color:var(--soft)}
 .ctitle{bottom:24px}
 }
 @media(prefers-reduced-motion:reduce){.scene img,.hs{animation:none}}
+.ib[aria-pressed=true]{background:var(--gold);color:#1a1200}.tsep{display:inline-block;width:8px}
 </style>
 </head>
 <body>
 <header class="top">
  <span class="bk">Java, 1433</span>
  <nav class="strip" id="strip" aria-label="Chapters"></nav>
- <div class="ctl"><button class="ib" id="prev" aria-label="Previous page">‹</button><button class="ib" id="next" aria-label="Next page">›</button><button class="ib" id="snd" aria-pressed="false" title="Ambient sea and gamelan">Sound</button></div>
+ <div class="ctl"><button class="ib" id="prev" aria-label="Previous page">‹</button><span class="cnt" id="cnt" aria-live="polite"></span><button class="ib" id="next" aria-label="Next page">›</button><button class="ib" id="snd" aria-pressed="false" title="Ambient sea and gamelan">Sound</button></div>
 </header>
 
 <main class="book" id="book">
@@ -164,13 +192,38 @@ label{font-size:15px;color:var(--soft)}
   <p><b>Ma Huan</b> was a Muslim interpreter who sailed with Zheng He's fleet and knew Arabic and Persian. His chapter on Java is a methodical survey: ports, palace, dress, crops, prices, festivals, weights.</p>
   <p><b>Fei Xin</b>, born 1388, was a soldier on the same voyages. His preface is dated 1436. He is briefer and more theatrical, and ends his chapter with a poem.</p>
   <p>Neither man calls the kingdom "Majapahit". Both call it <i>Zhaowa</i>, Java, the old <i>Shepo</i>. Ma Huan names Majapahit only as the place where the king lives.</p>
+  <h3>Travel with</h3>
+  <div class="auth" id="auth" role="group" aria-label="Whose account to show first"><button class="chip" data-a="Ma Huan" aria-pressed="true">Ma Huan</button><button class="chip" data-a="Fei Xin" aria-pressed="false">Fei Xin</button><button class="chip" data-a="both" aria-pressed="false">Both side by side</button></div>
+  <p class="recon">Sets which author you read first in every chapter. You can still switch in each chapter.</p>
   <h3>How to read this book</h3>
-  <p>Turn pages with the arrows, your arrow keys, or the chapter strip. Tap the glowing markers on each picture to hear the authors' own words about what you are looking at. Switch between the two authors under every chapter. Turn on Sound for the sea and a distant gamelan.</p>
+  <p>Turn pages with the arrows, your arrow keys, the chapter strip, the route bar at the bottom, or by swiping a picture on a phone. Tap the glowing markers on each picture to hear the authors' own words about what you are looking at. Switch between the two authors under every chapter. Turn on Sound for the sea and a distant gamelan.</p>
   <p class="note">Both writers mix observation with hearsay, legend and prejudice. Their judgements are kept as historical testimony and flagged where they appear, not endorsed.</p>
  </div>
 </section>
 
-<section class="sp" data-t="3D map" data-r="-1">
+<section class="sp" data-t="The voyage" data-r="0">
+ <div class="scene" style="--g:linear-gradient(#5d84a8,#1b2b4a)"><img src="img/atsea.jpg" alt="Night on the deck of a treasure junk in mid-ocean">
+  <button class="hs" data-l="The crossing" style="left:26%;top:22%" data-q="Setting out from Champa, with a favourable wind one may reach this country in twenty days and nights." data-w="Fei Xin">1</button>
+  <button class="hs" data-l="The route" style="left:62%;top:70%" data-q="Ships arriving from other countries first reach a place called Tuban, then the New Village, then Surabaya, and finally Majapahit, where the king resides." data-w="Ma Huan">2</button>
+  <div class="pop"></div>
+  <div class="cap"><b>Twenty days from Champa</b>Lanterns, a water compass and the stars.</div>
+ </div>
+ <div class="page">
+  <p class="where">Champa to the Java Sea · twenty days and nights</p>
+  <h2>The route in</h2>
+  <p class="ev">Twenty nights out of Champa. The navigator kneels over the water compass; another man raises a sighting board to the stars. When land comes, you will not sail straight to the king: the fleet works east along the coast, port by port, and the last stretch is by river boat and on foot.</p>
+  <p>Drag along the route to travel it. Distances are the authors' own, in days and <i>li</i> (a Chinese mile, very roughly half a kilometre).</p>
+  <div class="fig" style="min-height:260px"><svg id="map" role="img" aria-label="Route map from Tuban to Majapahit"></svg></div>
+  <input type="range" id="leg" min="0" max="5" step="1" value="0" aria-label="Stage of the journey">
+  <div class="out" id="legout"></div>
+  <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Ma Huan</button><button class="tab" role="tab" aria-selected="false">Fei Xin</button></div>
+  <div class="src"><p class="who">Ma Huan · The royal residence and houses</p><p>The kingdom of Java was known in ancient times as the kingdom of Shepo. There are four places in this kingdom, none of which has a walled city. Ships arriving from other countries first reach a place called Tuban, then a place called the New Village [Gresik], then Surabaya, and finally a place called Majapahit, where the king resides.</p></div>
+  <div class="src" hidden><p class="who">Fei Xin · Geography</p><p>In ancient times it was called Shepo. Setting out from Champa, with a favourable wind one may reach this country in twenty days and nights. Its territory is extensive and its population dense; it is well supplied with armour, troops and weapons, and is a strategic centre among the foreign countries of the Eastern Ocean.</p></div>
+  <p class="note">The Mao Kun chart in the Wubei Zhi (printed 1621, probably preserving voyage-era knowledge) also marks Lasem, Tuban and Gresik along this coast.</p>
+ </div>
+</section>
+
+<section class="sp" data-t="3D map" data-r="0">
  <div class="scene three box3d" data-3d="map" style="--g:linear-gradient(#2b5577,#0f1424)">
   <canvas aria-label="Three-dimensional painted map of East Java's north coast and the royal city"></canvas>
   <img class="flat" src="img/map.jpg" alt="Painted bird's-eye map of East Java's north coast, the river and the royal city">
@@ -189,32 +242,10 @@ label{font-size:15px;color:var(--soft)}
  </div>
 </section>
 
-<section class="sp" data-t="The voyage" data-r="0">
- <div class="scene" style="--g:linear-gradient(#5d84a8,#1b2b4a)"><img src="img/fleet.jpg" alt="The fleet off the north Java coast" style="--o:30% 50%">
-  <button class="hs" style="left:52%;top:32%" data-q="Setting out from Champa, with a favourable wind one may reach this country in twenty days and nights." data-w="Fei Xin">1</button>
-  <button class="hs" style="left:28%;top:62%" data-q="Ships arriving from other countries first reach a place called Tuban, then the New Village, then Surabaya, and finally Majapahit, where the king resides." data-w="Ma Huan">2</button>
-  <div class="pop"></div>
-  <div class="cap"><b>Off the north coast</b>Treasure ships anchor in the roads; only small boats go further in.</div>
- </div>
- <div class="page">
-  <p class="where">Champa to the Java Sea · twenty days and nights</p>
-  <h2>The route in</h2>
-  <p class="ev">You never sail straight to the king. The fleet works east along the coast, port by port, and the last stretch is by river boat and on foot.</p>
-  <p>Drag along the route to travel it. Distances are the authors' own, in days and <i>li</i> (a Chinese mile, very roughly half a kilometre).</p>
-  <div class="fig" style="min-height:260px"><svg id="map" role="img" aria-label="Route map from Tuban to Majapahit"></svg></div>
-  <input type="range" id="leg" min="0" max="5" step="1" value="0" aria-label="Stage of the journey">
-  <div class="out" id="legout"></div>
-  <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Ma Huan</button><button class="tab" role="tab" aria-selected="false">Fei Xin</button></div>
-  <div class="src"><p class="who">Ma Huan · The royal residence and houses</p><p>The kingdom of Java was known in ancient times as the kingdom of Shepo. There are four places in this kingdom, none of which has a walled city. Ships arriving from other countries first reach a place called Tuban, then a place called the New Village [Gresik], then Surabaya, and finally a place called Majapahit, where the king resides.</p></div>
-  <div class="src" hidden><p class="who">Fei Xin · Geography</p><p>In ancient times it was called Shepo. Setting out from Champa, with a favourable wind one may reach this country in twenty days and nights. Its territory is extensive and its population dense; it is well supplied with armour, troops and weapons, and is a strategic centre among the foreign countries of the Eastern Ocean.</p></div>
-  <p class="note">The Mao Kun chart in the Wubei Zhi (printed 1621, probably preserving voyage-era knowledge) also marks Lasem, Tuban and Gresik along this coast.</p>
- </div>
-</section>
-
 <section class="sp" data-t="Tuban" data-r="1">
  <div class="scene" style="--g:linear-gradient(#e0b87a,#4b6a6e)"><img src="img/tuban.jpg" alt="A sandy shore at Tuban with a small freshwater pool">
-  <button class="hs" style="left:52%;top:75%" data-q="On the seashore is a small pool of fresh, sweet water fit to drink. It is said to be sacred water." data-w="Ma Huan">1</button>
-  <button class="hs" style="left:56%;top:36%" data-q="Among them are many people from Guangdong and Zhangzhou in China who have settled in this place. Chickens, goats, fish and vegetables are very cheap." data-w="Ma Huan">2</button>
+  <button class="hs" data-l="The spring" style="left:52%;top:75%" data-q="On the seashore is a small pool of fresh, sweet water fit to drink. It is said to be sacred water." data-w="Ma Huan">1</button>
+  <button class="hs" data-l="Chinese settlers" style="left:56%;top:36%" data-q="Among them are many people from Guangdong and Zhangzhou in China who have settled in this place. Chickens, goats, fish and vegetables are very cheap." data-w="Ma Huan">2</button>
   <div class="pop"></div>
   <div class="cap"><b>Tuban · Du-ban</b>About a thousand households, two chiefs, and a spring on the beach.</div>
  </div>
@@ -223,6 +254,7 @@ label{font-size:15px;color:var(--soft)}
   <h2>The spring on the beach</h2>
   <p class="ev">You step down onto hot sand. Market women call prices in Javanese and, to your surprise, in the Zhangzhou dialect. Someone leads you a few paces up the shore to a small pool and tells you to taste it: fresh, not salt. Then they tell you why.</p>
   <p>Both authors repeat the same legend about the Yuan invasion of 1293, but they end it very differently.</p>
+  <figure class="inl"><img src="img/spring.jpg" alt="Yuan generals praying on the beach as water wells up around a spear"><figcaption>The legend of the spring: a spear thrust into the salt shore, and fresh water rising. A reconstruction of the story as told to Ma Huan and Fei Xin.</figcaption></figure>
   <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Ma Huan</button><button class="tab" role="tab" aria-selected="false">Fei Xin</button></div>
   <div class="src"><p class="who">Ma Huan · Tuban and the sacred spring</p><p>Tuban, called Du-ban in the local language, is a place-name. There are about a thousand or more households there, governed by two chiefs. Among them are many people from Guangdong and Zhangzhou in China who have settled in this place. Chickens, goats, fish and vegetables are very cheap.</p><p>On the seashore is a small pool of fresh, sweet water fit to drink. It is said to be sacred water. Tradition relates that in the time of the Great Yuan dynasty, the generals Shi Bi and Gao Xing were ordered to attack Java. After a month they had been unable to land; the ships ran short of water and the soldiers were at a loss. The two generals bowed to Heaven and prayed: "We have received orders to campaign against the foreigners. If Heaven favours us, a spring will arise; if it does not, there will be no spring."</p><p>When they had finished praying, they thrust a spear with great force into the seashore. Spring water immediately welled up where the spear had entered. The water was fresh and sweet, and all drank it and preserved their lives. This was surely a gift from Heaven. The spring survives to this day.</p></div>
   <div class="src" hidden><p class="who">Fei Xin · Tuban, the Yuan expedition and Ming diplomacy</p><p>Duban is another settlement and place-name. On the seashore is a pool of fresh water, sweet and fit to drink, called Holy Water. In Yuan times the commanders Shi Bi and Gao Xing were campaigning against this country. For a whole month no rain fell, the ships ran short of provisions and the soldiers were at a loss. The two commanders bowed to Heaven and prayed: "We have received orders to attack the barbarians. If Heaven grants us water we shall live; if it does not, we shall die." After praying, they thrust a spear into the salty, bitter shore. Spring water gushed out along the spear, sweet to the taste. All the soldiers drew it and drank. The commanders then announced, "Heaven has granted you its aid."</p><p>Their martial spirit was greatly invigorated. With shouts they fought fiercely, and the foreign army, said to number more than a million, all fled in defeat. They landed and advanced, killing as they went; they captured foreign people alive, boiled them and ate them. To this day it is said there that the Chinese are capable of eating human beings. They took the chieftain prisoner and brought him back to China; after acknowledging his guilt he was released to return and was invested anew as king of Java.</p><p>In reverent obedience to the orders of the emperor of our present dynasty, the chief envoy, the eunuch Zheng He, and his companions were dispatched bearing imperial edicts and gifts for the king, his principal consort, his subordinate chiefs, village rulers and common people. Even the grasses and trees shared in Heaven's blessings. Having received the imperial favour, the king, as a subject, sent envoys in an uninterrupted succession, respectfully bearing memorials on gold leaves in golden tubes, and presenting tribute of local products.</p></div>
@@ -232,8 +264,8 @@ label{font-size:15px;color:var(--soft)}
 
 <section class="sp" data-t="Gresik" data-r="2">
  <div class="scene" style="--g:linear-gradient(#d9a066,#5a3b2e)"><img src="img/gresik.jpg" alt="A crowded waterfront market at Gresik">
-  <button class="hs" style="left:71%;top:66%" data-q="Gold, all kinds of precious stones and every sort of foreign merchandise are widely offered for sale. The people are very prosperous." data-w="Ma Huan">1</button>
-  <button class="hs" style="left:30%;top:14%" data-q="Roofs are covered with woven jiaozhang leaves. Shops stand in rows forming a market, where buyers and sellers gather." data-w="Fei Xin">2</button>
+  <button class="hs" data-l="Gems and gold" style="left:71%;top:66%" data-q="Gold, all kinds of precious stones and every sort of foreign merchandise are widely offered for sale. The people are very prosperous." data-w="Ma Huan">1</button>
+  <button class="hs" data-l="Leaf roofs" style="left:30%;top:14%" data-q="Roofs are covered with woven jiaozhang leaves. Shops stand in rows forming a market, where buyers and sellers gather." data-w="Fei Xin">2</button>
   <div class="pop"></div>
   <div class="cap"><b>The New Village · Ge-er-xi</b>Once a barren shore; now a market town with a chief from Guangdong.</div>
  </div>
@@ -248,13 +280,14 @@ label{font-size:15px;color:var(--soft)}
   <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Ma Huan</button><button class="tab" role="tab" aria-selected="false">Fei Xin</button></div>
   <div class="src"><p class="who">Ma Huan · The New Village (Gresik)</p><p>From Tuban, travelling east for about half a day, one reaches the New Village, called Ge-er-xi in the local language. Originally it was a barren stretch of shore. Because people from China came and established a settlement there, it came to be called the New Village. To this day its chief is a man from Guangdong. There are approximately a thousand or more households. Foreign ships from various places frequently come here to trade. Gold, all kinds of precious stones and every sort of foreign merchandise are widely offered for sale. The people are very prosperous.</p></div>
   <div class="src" hidden><p class="who">Fei Xin · The harbour and trade</p><p>Proceeding in through the harbour, one reaches a landing place called New Village. The dwellings of the inhabitants stand close together; roofs are covered with woven jiaozhang leaves. Shops stand in rows forming a market, where buyers and sellers gather. The country is abundantly rich: pearls, gold and silver, yagu stones, cat's-eye stones, blue-green and red stones, giant-clam shell, agate, cardamom, long pepper, gardenia flowers, aromatic costus and blue-green salt — there is nothing it does not have, for it is a place of commercial intercourse. Its parrots and other talking birds can be trained to speak and sing songs. The hanging bird is as small as a sparrow and has plumage of five colours. During the day incense is burned beside it; at night it spreads its wings and hangs upside down, opening its tail and wings and releasing fragrance.</p></div>
+  <figure class="inl"><img src="img/bird.jpg" alt="A tiny hanging parrot asleep upside down in a cage beside smoking incense"><figcaption>Fei Xin's hanging bird: sparrow-sized, five colours, incense burned beside it by day; at night it hangs upside down and gives off fragrance.</figcaption></figure>
  </div>
 </section>
 
 <section class="sp" data-t="Surabaya" data-r="3">
- <div class="scene" style="--g:linear-gradient(#9fb79a,#24402f)"><img src="img/surabaya.jpg" alt="A wooded island full of long-tailed monkeys in Surabaya harbour">
-  <button class="hs" style="left:72%;top:56%" data-q="In its harbour is an island thickly covered with trees, on which tens of thousands of long-tailed monkeys gather." data-w="Ma Huan">1</button>
-  <button class="hs" style="left:54%;top:46%" data-q="The sandy shallows make it difficult for large ships to enter, so only small boats are used." data-w="Ma Huan">2</button>
+ <div class="scene" style="--g:linear-gradient(#9fb79a,#24402f)"><img src="img/monkeys.jpg" alt="A tree-covered island crowded with long-tailed monkeys, an old monkey eating offerings beside an old woman">
+  <button class="hs" data-l="The monkeys" style="left:46%;top:52%" data-q="In its harbour is an island thickly covered with trees, on which tens of thousands of long-tailed monkeys gather." data-w="Ma Huan">1</button>
+  <button class="hs" data-l="Sandbars" style="left:80%;top:72%" data-q="The sandy shallows make it difficult for large ships to enter, so only small boats are used." data-w="Ma Huan">2</button>
   <div class="pop"></div>
   <div class="cap"><b>Surabaya · Su-er-ba-ya</b>Fresh water pours from the river mouth; the big ships stop here.</div>
  </div>
@@ -262,6 +295,7 @@ label{font-size:15px;color:var(--soft)}
   <p class="where">Surabaya · half a day south by ship, then twenty li by small boat</p>
   <h2>The island of monkeys</h2>
   <p class="ev">Your junk grounds its keel on the sandbars and you transfer to a narrow boat. In the harbour sits an island so thick with trees it looks black, and the trees are moving: monkeys, thousands of them. On the bank a woman is setting out rice, fruit and cakes.</p>
+  <figure class="inl"><img src="img/surabaya.jpg" alt="The river mouth at Surabaya with a small boat and offerings on the bank"><figcaption>The river mouth: sandbars stop the big ships, and small boats carry you the last twenty li.</figcaption></figure>
   <p>The two authors heard two completely different explanations for the same island.</p>
   <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Ma Huan's version</button><button class="tab" role="tab" aria-selected="false">Fei Xin's version</button></div>
   <div class="src"><p class="who">Ma Huan · Surabaya and the monkeys' island</p><p>From the New Village, travelling south by ship for about half a day, one reaches the harbour of Surabaya. Fresh water flows out of this harbour; the sandy shallows make it difficult for large ships to enter, so only small boats are used. After travelling more than twenty li, one reaches Surabaya, called Su-er-ba-ya in the local language. It too has a village chief who governs it. There are more than a thousand local households, with Chinese people living among them.</p><p>In its harbour is an island thickly covered with trees, on which tens of thousands of long-tailed monkeys gather. An old black male monkey is their leader, and an old local woman stays at his side. Women of the country who have no children prepare rice, fruit, cakes and the like and go to petition the old monkey. If the old monkey is pleased, he first eats some of the offerings, then lets the other monkeys scramble for and consume the remainder. A male and a female monkey then come forward and mate, as a sign of the petition's success. The woman, upon returning home, will then become pregnant; otherwise she will not conceive. It is a very strange thing.</p></div>
@@ -272,8 +306,8 @@ label{font-size:15px;color:var(--soft)}
 
 <section class="sp" data-t="Upriver" data-r="4">
  <div class="scene" style="--g:linear-gradient(#c9b27a,#2d4a35)"><img src="img/canggu.jpg" alt="A river boat landing at Canggu with a path leading inland">
-  <button class="hs" style="left:54%;top:68%" data-q="From Surabaya, travelling seventy or eighty li by small boat, one arrives at a landing place called Zhanggu. Going ashore and travelling southwest for a day and a half, one reaches Majapahit." data-w="Ma Huan">1</button>
-  <button class="hs" style="left:38%;top:44%" data-q="Rice in the fields ripens twice a year, and the grains are slender and white." data-w="Ma Huan">2</button>
+  <button class="hs" data-l="The landing" style="left:54%;top:68%" data-q="From Surabaya, travelling seventy or eighty li by small boat, one arrives at a landing place called Zhanggu. Going ashore and travelling southwest for a day and a half, one reaches Majapahit." data-w="Ma Huan">1</button>
+  <button class="hs" data-l="Rice, twice a year" style="left:38%;top:44%" data-q="Rice in the fields ripens twice a year, and the grains are slender and white." data-w="Ma Huan">2</button>
   <div class="pop"></div>
   <div class="cap"><b>Canggu · Zhanggu</b>The river port where the boats stop and the walk inland begins.</div>
  </div>
@@ -284,6 +318,7 @@ label{font-size:15px;color:var(--soft)}
   <h3>What grows here</h3>
   <div class="chips" id="land"></div>
   <div class="out" id="landout">Choose a crop, fruit or creature.</div>
+  <figure class="inl"><img src="img/plate.jpg" alt="Album leaf of a white deer, white ape, peacock, parrot, mynah, mangosteen, lansat and sugarcane"><figcaption>An album leaf of the wonders Ma Huan lists, painted in the manner of a Ming natural-history album.</figcaption></figure>
   <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Ma Huan</button></div>
   <div class="src"><p class="who">Ma Huan · Climate, crops, products and animals</p><p>The climate is always hot, as in summer. Rice in the fields ripens twice a year, and the grains are slender and white. There are sesame and mung beans, but neither wheat nor barley. The products of the country include sappanwood, jingang seeds, white sandalwood, nutmeg, long pepper, blister beetles, fine steel, turtle shells and hawksbill tortoiseshell.</p><p>Among the unusual birds are parrots as large as hens; red and green parrots, five-coloured parrots and mynah birds, all of which can imitate human speech. There are also pearl-fowl, hanging parrots, five-coloured spotted doves, peacocks, areca finches, pearl finches, green spotted doves and other birds of that kind. Unusual beasts include white deer, white apes and monkeys. Domestic animals include sheep or goats, pigs, cattle, horses, chickens and ducks, but there are no donkeys or geese.</p><p>Fruits include bananas, sugarcane, pomegranates, lotus seed-pods, watermelons, mangosteens and langsha [lansat]. The mangosteen is shaped like a pomegranate, with a thick rind; inside are four pieces of white flesh resembling the segments of an orange. Its taste is sweet and sour, and it is very good to eat. [Another recension also describes the lansat as resembling a loquat but slightly larger, with three pieces of white flesh inside and a sweet-and-sour taste; it additionally lists coconuts.] The sugarcane is white-skinned, thick and large, each stalk reaching two or three zhang in length. Other melons, aubergines and vegetables are all available; only peaches, plums and Chinese chives are absent.</p></div>
  </div>
@@ -291,9 +326,9 @@ label{font-size:15px;color:var(--soft)}
 
 <section class="sp" data-t="The palace" data-r="5">
  <div class="scene" style="--g:linear-gradient(#e6a868,#6b2f22)"><img src="img/palace.jpg" alt="The red-brick walled royal compound of Majapahit with raised timber halls">
-  <button class="hs" style="left:12%;top:46%" data-q="The king's residence is enclosed by a brick wall more than three zhang high, with a circumference of more than two hundred paces." data-w="Ma Huan">1</button>
-  <button class="hs" style="left:76%;top:12%" data-q="The buildings are raised like towers, three or four zhang high. The roofs are covered with split or overlapping hardwood boards used as tiles." data-w="Ma Huan">2</button>
-  <button class="hs" style="left:71%;top:70%" data-q="When he goes out, he rides in an ox-drawn carriage or on an elephant." data-w="Ma Huan">3</button>
+  <button class="hs" data-l="The wall" style="left:12%;top:46%" data-q="The king's residence is enclosed by a brick wall more than three zhang high, with a circumference of more than two hundred paces." data-w="Ma Huan">1</button>
+  <button class="hs" data-l="Raised halls" style="left:76%;top:12%" data-q="The buildings are raised like towers, three or four zhang high. The roofs are covered with split or overlapping hardwood boards used as tiles." data-w="Ma Huan">2</button>
+  <button class="hs" data-l="Ox-carriage" style="left:71%;top:70%" data-q="When he goes out, he rides in an ox-drawn carriage or on an elephant." data-w="Ma Huan">3</button>
   <div class="pop"></div>
   <div class="cap"><b>Majapahit · the royal seat</b>Red brick, successive gates, and everything very neat and clean.</div>
  </div>
@@ -314,7 +349,7 @@ label{font-size:15px;color:var(--soft)}
  <div class="scene three box3d" data-3d="palace" style="--g:linear-gradient(#bcd3e6,#7a5a3a)">
   <canvas aria-label="Walkable three-dimensional model of the Majapahit royal compound"></canvas>
   <img class="flat" src="img/aerial.jpg" alt="Painted aerial view of the walled royal compound">
-  <div class="tools"><button class="ib" id="tprev">‹ Stop</button><button class="ib" id="tnext">Next stop ›</button></div>
+  <div class="tools"><button class="ib" id="tprev">‹ Previous</button><button class="ib" id="tnext">Next stop ›</button><span class="tsep"></span><span id="tod"><button class="ib" data-tod="dawn">Dawn</button><button class="ib" data-tod="noon" aria-pressed="true">Noon</button><button class="ib" data-tod="dusk">Dusk</button><button class="ib" data-tod="night">Full moon</button></span><button class="ib" id="sit" aria-pressed="false">Sit on the mat</button></div>
   <div class="pad" aria-label="Walk controls"><button data-mv="f" aria-label="Walk forward">↑</button><button data-mv="l" aria-label="Turn left">←</button><button data-mv="b" aria-label="Walk back">↓</button><button data-mv="r" aria-label="Turn right">→</button></div>
   <div class="hint" id="phint">Drag to look · click, then W A S D or arrows to walk (Shift runs) · scroll to fly</div>
  </div>
@@ -328,10 +363,28 @@ label{font-size:15px;color:var(--soft)}
  </div>
 </section>
 
+<section class="sp" data-t="The embassy" data-r="5">
+ <div class="scene" style="--g:linear-gradient(#b06a3a,#2a160c)"><img src="img/embassy.jpg" alt="Ming envoys presenting an edict, silk and porcelain to the king of Java in his raised hall">
+  <button class="hs" data-l="The edict" style="left:52%;top:46%" data-q="The chief envoy, the eunuch Zheng He, and his companions were dispatched bearing imperial edicts and gifts for the king, his principal consort, his subordinate chiefs, village rulers and common people." data-w="Fei Xin">1</button>
+  <button class="hs" data-l="Gold-leaf memorial" style="left:70%;top:34%" data-q="The king, as a subject, sent envoys in an uninterrupted succession, respectfully bearing memorials on gold leaves in golden tubes, and presenting tribute of local products." data-w="Fei Xin">2</button>
+  <div class="pop"></div>
+  <div class="cap"><b>Why they came</b>Edicts, silk and porcelain from the Ming court.</div>
+ </div>
+ <div class="page">
+  <p class="where">The royal hall · the purpose of the voyage</p>
+  <h2>Edicts and gifts for the king</h2>
+  <p class="ev">This is why the fleet crossed the sea. The envoys climb into the raised hall and kneel on the mats with the emperor's edict on yellow silk, bolts of patterned silk and jars of blue-and-white porcelain. Across the hall a Javanese official holds the king's reply: a letter beaten into a leaf of gold and sealed in a golden tube.</p>
+  <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Fei Xin</button><button class="tab" role="tab" aria-selected="false">Ma Huan</button></div>
+  <div class="src"><p class="who">Fei Xin · Ming diplomacy</p><p>In reverent obedience to the orders of the emperor of our present dynasty, the chief envoy, the eunuch Zheng He, and his companions were dispatched bearing imperial edicts and gifts for the king, his principal consort, his subordinate chiefs, village rulers and common people. Even the grasses and trees shared in Heaven's blessings. Having received the imperial favour, the king, as a subject, sent envoys in an uninterrupted succession, respectfully bearing memorials on gold leaves in golden tubes, and presenting tribute of local products.</p></div>
+  <div class="src" hidden><p class="who">Ma Huan · Imports and tribute</p><p>The people of the country are especially fond of Chinese blue-and-white porcelain, as well as musk, patterned silk, fine silk fabrics, fired beads and similar articles. They buy these things with copper coins. The king frequently dispatches chiefs in ships carrying the products of his country as tribute to the imperial court.</p></div>
+  <p class="note">"As a subject" is Ming imperial rhetoric. For Majapahit these exchanges were trade and diplomacy between powers; Javanese sources do not describe the king as China's vassal.</p>
+ </div>
+</section>
+
 <section class="sp" data-t="The kris" data-r="5">
  <div class="scene" style="--g:linear-gradient(#5a4a3a,#16120e)"><img style="object-position:75% 50%" src="img/kris.jpg" alt="A Javanese kris with patterned steel blade and carved hilt">
-  <button class="hs" style="left:38%;top:55%" data-q="They are made from superior patterned steel, of the kinds called 'hare's hair' and 'snowflake.'" data-w="Ma Huan">1</button>
-  <button class="hs" style="left:90%;top:30%" data-q="The handles are made of gold, rhinoceros horn or ivory, carved in the likeness of human figures or demonic faces, with exceedingly fine workmanship." data-w="Ma Huan">2</button>
+  <button class="hs" data-l="Patterned steel" style="left:38%;top:55%" data-q="They are made from superior patterned steel, of the kinds called 'hare's hair' and 'snowflake.'" data-w="Ma Huan">1</button>
+  <button class="hs" data-l="The hilt" style="left:90%;top:30%" data-q="The handles are made of gold, rhinoceros horn or ivory, carved in the likeness of human figures or demonic faces, with exceedingly fine workmanship." data-w="Ma Huan">2</button>
   <div class="pop"></div>
   <div class="cap"><b>The bu-la-tou</b>From a child of three to a man of a hundred, every man carries one.</div>
  </div>
@@ -353,8 +406,8 @@ label{font-size:15px;color:var(--soft)}
 
 <section class="sp" data-t="At the table" data-r="5">
  <div class="scene" style="--g:linear-gradient(#a86a3a,#2b1a12)"><img src="img/meal.jpg" alt="People sitting in a circle on mats eating rice with their hands, betel set nearby">
-  <button class="hs" style="left:48%;top:76%" data-q="They wash both hands clean, sit together in a circle, fill a dish with rice, pour melted butter or oily broth over it, and pick up the food with their hands." data-w="Ma Huan">1</button>
-  <button class="hs" style="left:32%;top:78%" data-q="When guests come and go, there is no tea; they are entertained only with betel." data-w="Ma Huan">2</button>
+  <button class="hs" data-l="Rice by hand" style="left:48%;top:76%" data-q="They wash both hands clean, sit together in a circle, fill a dish with rice, pour melted butter or oily broth over it, and pick up the food with their hands." data-w="Ma Huan">1</button>
+  <button class="hs" data-l="Betel" style="left:32%;top:78%" data-q="When guests come and go, there is no tea; they are entertained only with betel." data-w="Ma Huan">2</button>
   <div class="pop"></div>
   <div class="cap"><b>A meal</b>No beds, no stools, no spoons, no chopsticks. No tea.</div>
  </div>
@@ -373,8 +426,8 @@ label{font-size:15px;color:var(--soft)}
 
 <section class="sp" data-t="Festivals" data-r="5">
  <div class="scene" style="--g:linear-gradient(#d6a35a,#5b3320)"><img src="img/contest.jpg" alt="Two ranks of men with bamboo spears and tall horse-drawn tower carriages">
-  <button class="hs" style="left:62%;top:20%" data-q="These tower-carriages are more than one zhang high, with windows on all four sides and revolving axles underneath; horses draw them from the front." data-w="Ma Huan">1</button>
-  <button class="hs" style="left:68%;top:50%" data-q="Each wife holds a short wooden staff three chi long and stands between the contestants. Their wives interpose their wooden staffs, saying, 'Na-la, na-la!'" data-w="Ma Huan">2</button>
+  <button class="hs" data-l="Tower carriage" style="left:62%;top:20%" data-q="These tower-carriages are more than one zhang high, with windows on all four sides and revolving axles underneath; horses draw them from the front." data-w="Ma Huan">1</button>
+  <button class="hs" data-l=""Na-la!"" style="left:68%;top:50%" data-q="Each wife holds a short wooden staff three chi long and stands between the contestants. Their wives interpose their wooden staffs, saying, 'Na-la, na-la!'" data-w="Ma Huan">2</button>
   <div class="pop"></div>
   <div class="cap"><b>The bamboo-spear contest</b>Held each year in the tenth month, the beginning of spring.</div>
  </div>
@@ -394,7 +447,7 @@ label{font-size:15px;color:var(--soft)}
 
 <section class="sp" data-t="Moon and scroll" data-r="5">
  <div class="scene" style="--g:radial-gradient(circle at 70% 20%,#f4ecd0 0 6%,#2e4170 7%,#0c1222)"><img src="img/moon.jpg" alt="A line of women walking arm in arm under a full moon">
-  <button class="hs" style="left:40%;top:58%" data-q="They link their arms one after another without a break and walk slowly beneath the moon. The leader sings a line of a local song, and all the others join their voices in response." data-w="Ma Huan">1</button>
+  <button class="hs" data-l="Moonlight walk" style="left:40%;top:58%" data-q="They link their arms one after another without a break and walk slowly beneath the moon. The leader sings a line of a local song, and all the others join their voices in response." data-w="Ma Huan">1</button>
   <div class="pop"></div>
   <div class="cap"><b>Walking in the moonlight</b>The fifteenth or sixteenth night of each month.</div>
  </div>
@@ -403,10 +456,12 @@ label{font-size:15px;color:var(--soft)}
   <h2>Songs under the moon, stories on a scroll</h2>
   <p class="ev">On the night of the full moon you hear singing before you see them: twenty or thirty women, arms linked, walking slowly. One sings a line; the rest answer. They stop at a rich house and coins are handed out.</p>
   <div class="src"><p class="who">Ma Huan · Moonlight singing and illustrated storytelling</p><p>On the fifteenth or sixteenth night of each month, when the moon is bright, groups of twenty or thirty or more local women gather together. One woman leads them; they link their arms one after another without a break and walk slowly beneath the moon. The leader sings a line of a local song, and all the others join their voices in response. When they reach the door of a wealthy or distinguished relative, they are given copper coins or other articles. This is called "walking in the moonlight," and is simply a form of amusement.</p><p>There is also a class of people who paint figures, birds, beasts, hawks and insects on paper, in a form resembling a handscroll. They use two wooden rods, three chi high, as the supports for the picture, aligned at one end. The performer sits cross-legged on the ground, sets the picture upright and unfolds one section. Facing the audience, he explains in a loud voice in the local language the story behind that section. The people sit around him and listen; some laugh and some weep. It is just like the telling of popular tales [in China].</p></div>
+  <figure class="inl"><img src="img/storyteller.jpg" alt="A storyteller beside a painted scroll on two rods, villagers listening around a lamp"><figcaption>"He explains in a loud voice the story behind that section… some laugh and some weep."</figcaption></figure>
   <h3>Sit down: the storyteller unrolls the founding legend</h3>
   <p>Both authors record this legend. Swipe or use the buttons to unroll it section by section, as the storyteller would. (Ma Huan's scroll-showmen are generally linked to the later <i>wayang beber</i>.)</p>
+  <div class="row"><button class="ib" id="sprev">‹ Roll back</button><button class="ib" id="snext">Unroll next ›</button></div>
   <div class="sc" id="scroll" tabindex="0" aria-label="Picture scroll"></div>
-  <div class="row"><button class="ib" id="sprev">Roll back</button><button class="ib" id="snext">Unroll next</button><span id="scap" style="flex:1 1 14em"></span></div>
+  <div class="row"><span id="scap" style="flex:1 1 14em"></span></div>
   <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Ma Huan</button><button class="tab" role="tab" aria-selected="false">Fei Xin</button></div>
   <div class="src"><p class="who">Ma Huan · A traditional legend</p><p>An old tradition relates that a demon king with a blue-green face, a red body and red hair united with a water-spirit called wangxiang in this place. They produced more than a hundred offspring who habitually fed on blood and flesh, and many people were devoured by them. Suddenly one day thunder shook the earth and a rock split open; a man was sitting inside it. The people regarded this as an extraordinary marvel and made him their ruler. He immediately led picked soldiers to drive away the wangxiang and its companions, so that they could do no further harm. The population subsequently multiplied again and lived in security. For this reason the people are fond of fierceness and strength even to the present day.</p></div>
   <div class="src" hidden><p class="who">Fei Xin · The founding legend</p><p>According to an old tradition, a demon named Motian united here with a wangxiang spirit with a blue-green face, red body and red hair. They bore more than a hundred children, who habitually devoured human flesh and blood. This is the land of demons mentioned in Buddhist books. Its inhabitants had almost all been eaten when, suddenly one day, thunder sounded and a rock split open. A man was sitting inside it. The people considered him extraordinary and made him ruler. He then led soldiers to drive out the wangxiang, so that it could do no more harm. The population subsequently multiplied again and settled into its occupations. Even now, the country's official communications bear at the end the number 1,376 years. On reckoning this, its beginning falls in the early Han period, down to the seventh year of our Xuande reign [1432].</p></div>
@@ -415,8 +470,8 @@ label{font-size:15px;color:var(--soft)}
 </section>
 
 <section class="sp" data-t="Death rites" data-r="5">
- <div class="scene" style="--g:linear-gradient(#e08a4a 0%,#7a3a2a 40%,#1b1a2a)"><img src="img/shore.jpg" alt="An empty shore at dusk">
-  <div class="cap"><b>The shore at dusk</b>Kept deliberately unpictured: the texts speak for themselves.</div>
+ <div class="scene" style="--g:linear-gradient(#e08a4a 0%,#7a3a2a 40%,#1b1a2a)"><img src="img/funeral.jpg" alt="Seen from behind, women with flowers in their hair walk toward a shore where smoke rises at dusk">
+  <div class="cap"><b>Toward the shore at dusk</b>Only the procession is shown; the texts speak for themselves.</div>
  </div>
  <div class="page">
   <p class="where">Funeral customs · as reported by outsiders</p>
@@ -431,8 +486,8 @@ label{font-size:15px;color:var(--soft)}
 
 <section class="sp" data-t="Coins and writing" data-r="5">
  <div class="scene" style="--g:linear-gradient(#8a6a3a,#24180e)"><img src="img/lontar.jpg" alt="Palm-leaf manuscript, Chinese copper coins and blue-and-white porcelain">
-  <button class="hs" style="left:50%;top:35%" data-q="They have neither paper nor writing brushes for this purpose, but engrave the characters with a pointed knife on the leaves of a reed-like plant." data-w="Ma Huan">1</button>
-  <button class="hs" style="left:86%;top:50%" data-q="In buying, selling and trading they all use Chinese copper coins of successive dynasties." data-w="Ma Huan">2</button>
+  <button class="hs" data-l="Palm-leaf book" style="left:50%;top:35%" data-q="They have neither paper nor writing brushes for this purpose, but engrave the characters with a pointed knife on the leaves of a reed-like plant." data-w="Ma Huan">1</button>
+  <button class="hs" data-l="Copper cash" style="left:86%;top:50%" data-q="In buying, selling and trading they all use Chinese copper coins of successive dynasties." data-w="Ma Huan">2</button>
   <div class="pop"></div>
   <div class="cap"><b>Leaves, coins and porcelain</b>The tools of trade and record.</div>
  </div>
@@ -518,16 +573,22 @@ const stops=['Tuban','Gresik','Surabaya','Canggu','Majapahit'];
 const narrow=()=>matchMedia('(max-width:820px)').matches;
 let cur=0;
 
-strip.innerHTML=sps.map((s,i)=>`<button data-i="${i}">${s.dataset.t}</button>`).join('');
-route.innerHTML=['Champa',...stops].map(n=>`<span>${n}</span>`).join('');
+const GRP={'The voyage':'Arrival','The palace':'The royal town','The poem':'Afterword'};
+strip.innerHTML=sps.map((s,i)=>(GRP[s.dataset.t]?`<span class="grp">${GRP[s.dataset.t]}</span>`:'')+`<button data-i="${i}">${s.dataset.t}</button>`).join('');
+const stripB=[...strip.querySelectorAll('button')];
+const idxOf=t=>sps.findIndex(s=>s.dataset.t===t);
+const JOURNEY=[['Champa','The voyage'],['Tuban','Tuban'],['Gresik','Gresik'],['Surabaya','Surabaya'],['Canggu','Upriver'],['Majapahit','The palace']];
+const ROYAL=sps.map((s,i)=>i).filter(i=>i>=idxOf('The palace')&&i<idxOf('The poem'));
 
 function show(i,scroll){
  cur=Math.max(0,Math.min(sps.length-1,i));
  sps.forEach((s,k)=>s.classList.toggle('cur',k===cur));
- [...strip.children].forEach((b,k)=>b.setAttribute('aria-current',k===cur));
- strip.children[cur].scrollIntoView({block:'nearest',inline:'center'});
+ stripB.forEach((b,k)=>b.setAttribute('aria-current',k===cur));
+ stripB[cur].scrollIntoView({block:'nearest',inline:'center'});
+ document.getElementById('cnt').textContent=(cur+1)+' / '+sps.length;
  const r=+sps[cur].dataset.r;
- [...route.children].forEach((s,k)=>{s.classList.toggle('on',r>=0&&k<=r);s.classList.toggle('here',r>=0&&k===r)});
+ if(ROYAL.includes(cur)){route.innerHTML='<span class="rt">The royal town</span>'+ROYAL.map(i=>`<button data-i="${i}" class="${i<=cur?'on':''} ${i===cur?'here':''}">${sps[i].dataset.t}</button>`).join('')}
+ else route.innerHTML='<span class="rt">The journey</span>'+JOURNEY.map(([n,t],k)=>`<button data-i="${idxOf(t)}" class="${r>=0&&k<=r?'on':''} ${r>=0&&k===r&&cur!==idxOf('The poem')&&cur!==idxOf('The evidence')?'here':''}">${n}</button>`).join('');
  if(scroll!==false){
   if(narrow()){window.scrollTo({top:0})}
   else{prog=Date.now();book.scrollTo({left:cur*book.clientWidth,behavior:'smooth'})}
@@ -536,6 +597,9 @@ function show(i,scroll){
  if(location.hash!=='#p'+cur)history.replaceState(null,'','#p'+cur);
 }
 strip.onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)};
+route.onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)};
+/* next-chapter cards */
+sps.forEach((s,i)=>{if(i===sps.length-1)return;const pg=s.querySelector('.page');if(!pg)return;const b=document.createElement('button');b.className='nextc';b.dataset.go=i+1;b.innerHTML=`<span><small>Next chapter</small>${sps[i+1].dataset.t}</span><span aria-hidden="true">›</span>`;pg.appendChild(b)});
 document.getElementById('prev').onclick=()=>show(cur-1);
 document.getElementById('next').onclick=()=>show(cur+1);
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(+b.dataset.go));
@@ -627,7 +691,7 @@ document.getElementById('wn').oninput=calc;calc();
 /* picture scroll */
 const panels=[['A demon king, blue-green face, red body and red hair, unites with the water-spirit wangxiang.',`<circle cx="120" cy="90" r="34" fill="#3f8a7a"/><rect x="92" y="124" width="56" height="70" rx="14" fill="#b8342a"/><path d="M90 70 l-10 -26 l20 16 l10 -24 l8 24 l16 -18 l-6 30" fill="#d23d2a"/><circle cx="108" cy="86" r="5" fill="#fff"/><circle cx="132" cy="86" r="5" fill="#fff"/><path d="M200 170 q 40 -60 80 0 q 40 60 80 0" stroke="#2b5c8a" stroke-width="10" fill="none"/><path d="M230 150 q 30 -30 60 0" stroke="#2b5c8a" stroke-width="6" fill="none"/>`],['Their hundred offspring feed on blood and flesh; the people are devoured.',Array.from({length:9},(_,i)=>`<circle cx="${40+i*36}" cy="${150-(i%3)*20}" r="12" fill="#b8342a"/><path d="M${32+i*36} ${140-(i%3)*20} l4 -12 l4 10 l4 -10 l4 12" fill="#d23d2a"/>`).join('')+`<path d="M20 200 h340" stroke="#6b4a2e" stroke-width="3"/>`],['Thunder shakes the earth; a rock splits open, and a man sits inside it.',`<path d="M200 10 l-24 60 h20 l-28 60" stroke="#e3b44f" stroke-width="6" fill="none"/><path d="M110 200 q 20 -90 90 -90 q 70 0 90 90 z" fill="#7d7468"/><path d="M200 112 l-8 40 l10 20 l-6 28" stroke="#3a332c" stroke-width="5" fill="none"/><circle cx="200" cy="160" r="10" fill="#c8955f"/><rect x="190" y="170" width="20" height="24" rx="5" fill="#c8955f"/>`],['He leads picked soldiers and drives the wangxiang away. The people multiply and live in peace.',Array.from({length:6},(_,i)=>`<circle cx="${60+i*26}" cy="120" r="9" fill="#c8955f"/><rect x="${53+i*26}" y="130" width="14" height="40" fill="#5f9e6e"/><line x1="${70+i*26}" y1="170" x2="${84+i*26}" y2="80" stroke="#6b4a2e" stroke-width="3"/>`).join('')+`<path d="M260 170 q 30 -40 60 0 q 20 30 40 0" stroke="#2b5c8a" stroke-width="8" fill="none" opacity=".5"/><text x="300" y="120" font-size="28" fill="#2b5c8a" opacity=".6">→</text>`]];
 const scr=document.getElementById('scroll');
-scr.innerHTML=panels.map((p,i)=>`<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${p[0]}"><rect x="6" y="6" width="388" height="208" fill="none" stroke="#8a6a3a" stroke-width="2"/>${p[1]}<text x="380" y="30" text-anchor="end" font-size="18" fill="#8a6a3a">${i+1} / 4</text></svg>`).join('');
+scr.innerHTML=panels.map((p,i)=>`<img src="img/leg${i+1}.jpg" alt="${p[0]}" loading="lazy">`).join('');
 let sp=0;const scap=document.getElementById('scap');
 const goS=i=>{sp=Math.max(0,Math.min(3,i));scr.scrollTo({left:sp*scr.clientWidth,behavior:'smooth'});scap.textContent=panels[sp][0]};
 document.getElementById('snext').onclick=()=>goS(sp+1);document.getElementById('sprev').onclick=()=>goS(sp-1);
@@ -684,16 +748,33 @@ stopsEl.onclick=e=>{const b=e.target.closest('.chip');if(b)goStop(+b.dataset.i)}
 document.getElementById('tnext').onclick=()=>goStop(curStop+1);
 document.getElementById('tprev').onclick=()=>goStop(curStop-1);
 document.querySelector('[data-3d=palace]').addEventListener('built',e=>{palApi=e.detail});
+document.getElementById('tod').onclick=e=>{const b=e.target.closest('[data-tod]');if(!b||!palApi)return;palApi.setTime(b.dataset.tod);document.querySelectorAll('#tod [data-tod]').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+document.getElementById('sit').onclick=e=>{if(!palApi)return;const s=palApi.sit();e.currentTarget.setAttribute('aria-pressed',s);e.currentTarget.textContent=s?'Stand up':'Sit on the mat'};
 goStop(0);
 
 if(matchMedia('(pointer:coarse)').matches)document.getElementById('phint').textContent='Drag to look · arrows to walk';
+/* swipe to turn pages on phones (paintings only, never the 3D canvases) */
+document.querySelectorAll('.scene:not(.three)').forEach(sc=>{let x0=null,y0=0;
+ sc.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+ sc.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)show(cur+(dx<0?1:-1))});});
+/* travel with: author preference */
+const auth=document.getElementById('auth');
+function setAuthor(a){
+ [...auth.children].forEach(c=>c.setAttribute('aria-pressed',c.dataset.a===a));
+ document.querySelectorAll('.tabs').forEach(t=>{const tabs=[...t.children];const panes=[];let n=t.nextElementSibling;while(n&&n.classList.contains('src')&&panes.length<tabs.length){panes.push(n);n=n.nextElementSibling}
+  if(tabs.length<2)return;
+  if(a==='both'){t.style.display='none';panes.forEach(p=>p.hidden=false);return}
+  t.style.display='';const k=Math.max(0,tabs.findIndex(b=>b.textContent.includes(a)));tabs.forEach((b,j)=>b.setAttribute('aria-selected',j===k));panes.forEach((p,j)=>p.hidden=j!==k)});
+ try{localStorage.setItem('java1433-author',a)}catch(e){}
+}
+auth.onclick=e=>{const b=e.target.closest('.chip');if(b)setAuthor(b.dataset.a)};
+try{const a=localStorage.getItem('java1433-author');if(a)setAuthor(a)}catch(e){}
 /* gentle 3D tilt on the paintings */
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.querySelectorAll('.scene:not(.three)').forEach(sc=>{
  const im=sc.querySelector('img');if(!im)return;
  sc.addEventListener('pointermove',e=>{const r=sc.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
-  im.style.rotate=`${-y} ${x} 0 ${Math.hypot(x,y)*5}deg`;im.style.translate=`${-x*14}px ${-y*10}px`;
-  sc.querySelectorAll('.hs').forEach(h=>h.style.translate=`${x*10}px ${y*8}px`)});
- sc.addEventListener('pointerleave',()=>{im.style.rotate='';im.style.translate='';sc.querySelectorAll('.hs').forEach(h=>h.style.translate='')});
+  im.style.rotate=`${-y} ${x} 0 ${Math.hypot(x,y)*3}deg`;im.style.translate=`${-x*8}px ${-y*6}px`});
+ sc.addEventListener('pointerleave',()=>{im.style.rotate='';im.style.translate=''});
 });
 const h=/^#p(\d+)$/.exec(location.hash);
 requestAnimationFrame(()=>show(h?+h[1]:0,true));

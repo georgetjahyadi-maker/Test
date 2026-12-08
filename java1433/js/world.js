@@ -19,9 +19,11 @@ const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
 function makeRenderer(canvas) {
   const r = new T.WebGLRenderer({ canvas, antialias: devicePixelRatio < 1.5 });
-  r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const coarse = matchMedia('(pointer:coarse)').matches;
+  r.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.25 : 2));
+  r.userData = { maxPR: r.getPixelRatio() };
   r.outputEncoding = T.sRGBEncoding;
-  r.shadowMap.enabled = true;
+  r.shadowMap.enabled = !(navigator.deviceMemory && navigator.deviceMemory <= 4);
   r.shadowMap.type = T.PCFSoftShadowMap;
   return r;
 }
@@ -360,10 +362,10 @@ function initPalace(box) {
   const r = makeRenderer(canvas);
   const scene = new T.Scene();
   scene.background = (() => { const t = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5f8fc0'); gr.addColorStop(.6, '#a9c6dc'); gr.addColorStop(1, '#e6dcc4'); g.fillStyle = gr; g.fillRect(0, 0, w, h) }); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t })();
-  scene.fog = new T.Fog(0xe6dcc4, 90, 330);
-  const cam = new T.PerspectiveCamera(60, 1.5, .1, 800);
+  scene.fog = new T.Fog(0xe6dcc4, 80, 420);
+  const cam = new T.PerspectiveCamera(60, 1.5, .1, 1400);
 
-  scene.add(new T.HemisphereLight(0xfff4e0, 0x5a4630, .75));
+  const hemi = new T.HemisphereLight(0xfff4e0, 0x5a4630, .75); scene.add(hemi);
   const sun = new T.DirectionalLight(0xffe0b0, 1.25);
   sun.position.set(-80, 120, 60); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -394,7 +396,7 @@ function initPalace(box) {
   const grass = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#56693a'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 4000; i++) { const s = rnd(); g.fillStyle = `rgba(${60 + s * 40 | 0},${90 + s * 30 | 0},${40 + s * 15 | 0},.3)`; g.fillRect(rnd() * w, rnd() * h, 2, 3) }
-  }, [60, 60]);
+  }, [120, 120]);
   const thatch = canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = '#9b7a43'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 900; i++) { const s = 110 + rnd() * 70 | 0; g.strokeStyle = `rgba(${s},${s * .8 | 0},${s * .45 | 0},.7)`; const x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd() * 3 - 1.5, y + 10); g.stroke() }
@@ -426,7 +428,7 @@ function initPalace(box) {
   };
 
   /* ground */
-  const gr = new T.Mesh(new T.PlaneGeometry(800, 800), new T.MeshStandardMaterial({ map: grass, roughness: 1 }));
+  const gr = new T.Mesh(new T.PlaneGeometry(1600, 1600), new T.MeshStandardMaterial({ map: grass, roughness: 1 }));
   gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; scene.add(gr);
   const court = new T.Mesh(new T.PlaneGeometry(88, 108), new T.MeshStandardMaterial({ map: earth, roughness: 1 }));
   court.rotation.x = -Math.PI / 2; court.position.set(0, .02, 0); court.receiveShadow = true; scene.add(court);
@@ -470,6 +472,7 @@ function initPalace(box) {
     const g = figure(x, z, 0x2f3a5c, false, false, 0);
     const sh = new T.Mesh(new T.CylinderGeometry(.42, .42, .06, 16), new T.MeshStandardMaterial({ color: 0x6b4428 })); sh.rotation.x = Math.PI / 2; sh.position.set(.3, 1.1, .25); g.add(sh);
     const sp = new T.Mesh(new T.CylinderGeometry(.03, .03, 2.8, 6), mat.wood); sp.position.set(-.3, 1.4, 0); g.add(sp);
+    return g;
   }
   function banyan(x, z) {
     add(new T.CylinderGeometry(1.1, 1.8, 9, 10), mat.trunk, x, 4.5, z);
@@ -536,7 +539,7 @@ function initPalace(box) {
   })(0, 18);
 
   /* ox carriage in the first court, facing the gate */
-  (function cart(x, z) {
+  const cartG = (function cart(x, z) {
     const g = new T.Group(); g.position.set(x, 0, z); scene.add(g);
     const p = (geo, m, a, b, c) => { const o = new T.Mesh(geo, m); o.position.set(a, b, c); o.castShadow = true; g.add(o); return o };
     p(new T.BoxGeometry(2.4, .3, 3.2), mat.wood, 0, 1.3, 0);
@@ -547,9 +550,11 @@ function initPalace(box) {
     [-.6, .6].forEach(a => { p(new T.BoxGeometry(.8, .9, 2), ox, a, 1.2, 3.2); p(new T.BoxGeometry(.5, .5, .6), ox, a, 1.5, 4.4);
       [[-.3, 2.5], [.3, 2.5], [-.3, 3.9], [.3, 3.9]].forEach(([b, c]) => p(new T.CylinderGeometry(.09, .09, .8, 6), ox, a + b, .4, c)) });
     p(new T.BoxGeometry(.15, .15, 3), mat.wood, 0, 1.4, 2.2);
+    return g;
   })(0, 30);
-  { const k = figure(0, 29.6, 0xa8432a, true, true, 0); k.position.y = 1.45; }
-  [[-3, 33], [3, 33], [-3, 27], [3, 27]].forEach(([x, z]) => guard(x, z));
+  { const k = figure(0, 0, 0xa8432a, true, true, 0); k.position.set(0, 1.45, -.4); cartG.add(k);
+    [[-3, 3], [3, 3], [-3, -3], [3, -3]].forEach(([x, z]) => { const gd = guard(x, 0); gd.position.set(x, 0, z); cartG.add(gd) }); }
+  const cartHome = cartG.position.clone(); let cartT = -1;
 
   /* palms */
   function palm(x, z, h) {
@@ -570,12 +575,13 @@ function initPalace(box) {
     [[-2.6, -1.9], [2.6, -1.9], [-2.6, 1.9], [2.6, 1.9]].forEach(([a, c]) => p(new T.CylinderGeometry(.12, .12, 2.6, 6), mat.wood, a, 2.3, c));
     const ro = p(new T.ConeGeometry(1, 1, 4, 1), mat.thatch, 0, 4.6, 0); ro.rotation.y = Math.PI / 4; ro.scale.set(5.2, 3, 4);
   }
+  const houses = [];
   for (let i = 0; i < 46; i++) {
     const a = rnd() * Math.PI * 2, d = 78 + rnd() * 90;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (x < -50 && x > -150 && z > -40 && z < 40) continue; // keep the pool clear
     if (Math.abs(x) < 10 && z > 55) continue; // keep the road clear
-    house(x, z, rnd() * 3);
+    house(x, z, rnd() * 3); houses.push([x, z]);
   }
   for (let i = 0; i < 70; i++) {
     const a = rnd() * Math.PI * 2, d = 62 + rnd() * 130, x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -598,6 +604,87 @@ function initPalace(box) {
     void depth;
   })(-98, 0, 90, 60);
 
+
+  /* ---- the wider world: moat, paddies, far volcanoes ---- */
+  const waterM = new T.MeshStandardMaterial({ color: 0x3a6660, roughness: .12, metalness: .5 });
+  [[0, -OZ - 8, OX * 2 + 24, 8], [-OX - 8, 0, 8, OZ * 2 + 24], [OX + 8, 0, 8, OZ * 2 + 24], [-(OX + 16) / 2 - 5, OZ + 8, OX + 6 - 8, 8], [(OX + 16) / 2 + 5, OZ + 8, OX + 6 - 8, 8]].forEach(([x, z, w, d]) => {
+    const m = new T.Mesh(new T.PlaneGeometry(w, d), waterM); m.rotation.x = -Math.PI / 2; m.position.set(x, .06, z); m.receiveShadow = true; scene.add(m);
+  });
+  box3(7, .5, 10, mat.wood, 0, 0, OZ + 8); // plank bridge over the moat
+  const paddyTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#6f8f4a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${80 + rnd() * 40 | 0},${120 + rnd() * 40 | 0},${60 + rnd() * 20 | 0},.5)`; g.fillRect(rnd() * w, rnd() * h, 1, 3) } g.strokeStyle = '#8a7a52'; g.lineWidth = 3; g.strokeRect(0, 0, w, h) }, [1, 1]);
+  const paddyM = new T.MeshStandardMaterial({ map: paddyTex, roughness: .35, metalness: .15 });
+  for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+    const x = i * 34, z = j * 30 - 40;
+    if (Math.abs(x) < 80 && z > -90 && z < 90) continue; // town
+    if (x < -40 && x > -160 && z > -50 && z < 50) continue; // pool
+    if (Math.abs(x) < 14 && z > 60) continue; // road
+    if (rnd() < .45) continue;
+    const m = new T.Mesh(new T.PlaneGeometry(30, 26), paddyM); m.rotation.x = -Math.PI / 2; m.position.set(x, .04, z); m.receiveShadow = true; scene.add(m);
+  }
+  const farM = new T.MeshBasicMaterial({ color: 0x7f8fa6, fog: false });
+  [[-240, -430, 150, 230], [70, -480, 190, 300], [390, -310, 130, 190], [470, 150, 100, 140]].forEach(([x, z, rr, hh]) => {
+    const v = new T.Mesh(new T.ConeGeometry(rr, hh, 24, 1, true), farM); v.position.set(x, hh / 2 - 20, z); scene.add(v);
+  });
+
+  /* ---- an elephant waits by the outer gate ---- */
+  (function elephant(x, z) {
+    const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = .6; scene.add(g);
+    const em = new T.MeshStandardMaterial({ color: 0x6d6862, roughness: .95 });
+    const q = (geo, a, b, c) => { const o = new T.Mesh(geo, em); o.position.set(a, b, c); o.castShadow = true; g.add(o); return o };
+    const body = q(new T.SphereGeometry(1, 16, 12), 0, 2.2, 0); body.scale.set(1.9, 1.25, 1.2);
+    [[-1.1, -.6], [1.1, -.6], [-1.1, .6], [1.1, .6]].forEach(([a, c]) => q(new T.CylinderGeometry(.34, .38, 1.7, 10), a, .85, c));
+    const head = q(new T.SphereGeometry(.75, 14, 10), 2.1, 2.7, 0);
+    const trunk = q(new T.CylinderGeometry(.12, .24, 2.2, 8), 2.75, 1.7, 0); trunk.rotation.z = .25;
+    [-1, 1].forEach(s2 => { const ear = q(new T.CircleGeometry(.7, 12), 1.7, 2.8, s2 * .62); ear.rotation.y = Math.PI / 2; ear.material = new T.MeshStandardMaterial({ color: 0x5f5a54, side: T.DoubleSide }) });
+    const cloth = new T.Mesh(new T.BoxGeometry(1.6, .08, 2.5), new T.MeshStandardMaterial({ color: 0x9a3a22 })); cloth.position.set(-.1, 3.4, 0); g.add(cloth);
+    const howdah = new T.Mesh(new T.BoxGeometry(1.1, .7, 1.1), mat.gold); howdah.position.set(-.1, 3.8, 0); g.add(howdah);
+    void head;
+  })(-11, OZ + 18);
+
+  /* ---- townspeople walking loops ---- */
+  const walkers = [];
+  const cl = [0x7a2e1e, 0x2f3a5c, 0x8a5a2a, 0x5a2a3a, 0x4a5a2a];
+  function loop(cx, cz, rx, rz, n, speed) { for (let i = 0; i < n; i++) { const f = figure(0, 0, cl[(walkers.length) % 5], false, false, 0); walkers.push({ f, cx, cz, rx, rz, a: i / n * Math.PI * 2 + rnd(), sp: speed * (.8 + rnd() * .4) }) } }
+  loop(0, 28, 26, 14, 8, .05);    // first court
+  loop(0, -26, 28, 12, 6, .04);   // inner court
+  loop(0, 110, 4, 45, 8, .03);    // the road
+  loop(-98, 0, 50, 35, 6, .025);  // round the pool
+  const moonW = [];
+  for (let i = 0; i < 18; i++) { const f = figure(0, 0, cl[i % 5], false, false, 0); f.visible = false; moonW.push(f) }
+
+  /* ---- hearth smoke ---- */
+  const puff = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(235,230,220,.55)'); gr.addColorStop(1, 'rgba(235,230,220,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h) });
+  puff.encoding = T.LinearEncoding;
+  const smokes = [];
+  houses.slice(0, 8).forEach(([hx, hz]) => { for (let i = 0; i < 12; i++) { const sm = new T.Sprite(new T.SpriteMaterial({ map: puff, transparent: true, depthWrite: false })); sm.userData = { hx, hz, t: i / 12 }; scene.add(sm); smokes.push(sm) } });
+
+  /* ---- torches (lit at night) ---- */
+  const flameM = new T.MeshBasicMaterial({ color: 0xffb347 });
+  const torches = [[-5, OZ + 3], [5, OZ + 3], [-5, 3], [5, 3], [-6, -27], [6, -27]].map(([x, z]) => {
+    add(new T.CylinderGeometry(.08, .1, 2.6, 6), mat.wood, x, 1.3, z);
+    const fl = new T.Mesh(new T.SphereGeometry(.22, 8, 6), flameM); fl.position.set(x, 2.75, z); scene.add(fl);
+    return fl;
+  });
+  const torchLights = [[0, OZ + 3], [0, 3], [0, -27]].map(([x, z]) => { const l = new T.PointLight(0xffa040, 0, 40, 2); l.position.set(x, 3, z); scene.add(l); return l });
+  const moon = new T.Mesh(new T.SphereGeometry(14, 20, 14), new T.MeshBasicMaterial({ color: 0xf4ecd0, fog: false })); moon.position.set(-200, 260, -500); moon.visible = false; scene.add(moon);
+
+  /* ---- time of day ---- */
+  const SKY = { dawn: ['#3e5a8a', '#e9a77a', '#f6d2a8'], noon: ['#5f8fc0', '#a9c6dc', '#e6dcc4'], dusk: ['#2a2f5a', '#c8664a', '#f0a868'], night: ['#050914', '#16244a', '#2a3a5a'] };
+  const LIGHT = { dawn: [[-160, 60, 40], 0xffc08a, .9, .55], noon: [[-80, 160, 60], 0xfff0d0, 1.3, .8], dusk: [[170, 45, -30], 0xff9a5a, .85, .5], night: [[-120, 140, -200], 0x9fb4ff, .32, .22] };
+  function skyTex(c) { const t = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, c[0]); gr.addColorStop(.62, c[1]); gr.addColorStop(1, c[2]); g.fillStyle = gr; g.fillRect(0, 0, w, h) }); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return t }
+  let tod = 'noon';
+  function setTime(m) {
+    tod = m; const L = LIGHT[m];
+    if (scene.background && scene.background.dispose) scene.background.dispose();
+    scene.background = skyTex(SKY[m]); scene.fog.color.set(SKY[m][2]);
+    sun.position.set(...L[0]); sun.color.setHex(L[1]); sun.intensity = L[2]; hemi.intensity = L[3];
+    hemi.color.setHex(m === 'night' ? 0x6a7aa8 : 0xfff4e0);
+    farM.color.set(m === 'night' ? '#1c2540' : m === 'noon' ? '#7f8fa6' : '#6a5a6a');
+    const night = m === 'night', low = night || m === 'dusk';
+    torches.forEach(t => t.visible = low); torchLights.forEach(l => l.intensity = night ? 2.2 : m === 'dusk' ? .8 : 0);
+    moon.visible = night; moonW.forEach(f => f.visible = night);
+    walkers.forEach(w => w.f.visible = !night || w.cz > 100);
+  }
   scene.traverse(o => { const m = o.material; if (m && m.color && !m.map && !m.userData.lin) { m.color.convertSRGBToLinear(); m.userData.lin = 1 } });
   /* camera, look and walk controls */
   const s0 = STOPS[0];
@@ -606,7 +693,10 @@ function initPalace(box) {
   function lookAt(p) { const d = new T.Vector3(...p).sub(cam.position); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)) }
   lookAt(s0.look);
   let tw = null;
+  let sitting = false;
   function go(i) {
+    sitting = false;
+    if (STOPS[i].k === 'palace') cartT = 0; else { cartT = -1; cartG.position.copy(cartHome) }
     const s = STOPS[i]; const from = cam.position.clone(), fy = yaw, fp = pitch;
     const tmp = cam.position.clone(); cam.position.set(...s.pos); lookAt(s.look); const ty = yaw, tp = pitch; cam.position.copy(tmp); yaw = fy; pitch = fp;
     let dy = ty - fy; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -629,6 +719,7 @@ function initPalace(box) {
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
   });
 
+  const gov = { n: 0, t: 0 }; let sitY = 0;
   let raf = 0, last = performance.now();
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -652,11 +743,23 @@ function initPalace(box) {
       if (cam.position.y < 1.7) cam.position.y = 1.7;
     }
     if (STOPS.water) STOPS.water.material.color.setHSL(.47, .28, .33 + Math.sin(now / 1500) * .015);
+    const tsec = now / 1000;
+    walkers.forEach(w => { w.a += w.sp * dt * (reduce ? 0 : 1); const x = w.cx + Math.cos(w.a) * w.rx, z = w.cz + Math.sin(w.a) * w.rz; w.f.position.set(x, Math.abs(Math.sin(tsec * 6 + w.a * 9)) * .05, z); w.f.rotation.y = Math.atan2(-Math.sin(w.a) * w.rx, Math.cos(w.a) * w.rz) });
+    if (tod === 'night') moonW.forEach((f, i) => { const z = 140 - ((tsec * 1.2 + i * .9) % 120); f.position.set(-1.2 + (i % 2) * .7, 0, z) });
+    smokes.forEach(sm => { const u = (sm.userData.t + tsec * .06) % 1; sm.position.set(sm.userData.hx + u * 3, 4.5 + u * 14, sm.userData.hz + u * 1.5); sm.scale.setScalar(1.5 + u * 5); sm.material.opacity = (1 - u) * .7 });
+    torches.forEach((t, i) => t.scale.setScalar(.85 + Math.sin(tsec * 13 + i) * .15));
+    if (cartT >= 0) { cartT += dt; const k = Math.max(0, cartT - 1.5); cartG.position.z = cartHome.z + Math.min(60, k * 2.2); if (k * 2.2 > 60) { cartT = -1 } }
+    // frame-rate governor: drop resolution when frames are slow
+    gov.n++; gov.t += now - last0;
+    if (gov.n >= 60) { const avg = gov.t / gov.n; const pr = r.getPixelRatio(); if (avg > 33 && pr > .75) r.setPixelRatio(Math.max(.75, pr - .25)); else if (avg < 18 && pr < r.userData.maxPR) r.setPixelRatio(Math.min(r.userData.maxPR, pr + .25)); gov.n = 0; gov.t = 0 }
+    if (sitting && !tw) cam.position.y = sitY;
     cam.rotation.set(pitch, yaw, 0, 'YXZ');
     r.render(scene, cam);
   }
+  setTime('noon');
   return {
-    go,
+    go, setTime,
+    sit() { sitting = !sitting; cam.position.y += sitting ? -.65 : .65; sitY = cam.position.y; return sitting },
     start() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame) } },
     stop() { cancelAnimationFrame(raf); raf = 0 }
   };
