@@ -148,7 +148,6 @@ function initMap(box) {
   const curve = new T.CatmullRomCurve3(MAP.route.map(([u, v]) => toWorld(u, v)));
   const path = new T.Mesh(new T.TubeGeometry(curve, 200, .04, 6, false), new T.MeshBasicMaterial({ color: 0xe3b44f, transparent: true, opacity: .75 }));
   path.position.y = .18; scene.add(path);
-  let sailing = 0, st = 0;
   function setShip(t) {
     const p = curve.getPointAt(t), a = curve.getTangentAt(t);
     const u = p.x / W + .5, v = p.z / H + .5;
@@ -157,36 +156,165 @@ function initMap(box) {
   }
   setShip(0);
 
+  /* ---------- navigation ---------- */
+  const HOME = { c: new T.Vector3(0, 19, 21), t: new T.Vector3(0, 0, 1.5) };
+  const clampT = () => { ctl.target.x = Math.max(-W / 2, Math.min(W / 2, ctl.target.x)); ctl.target.z = Math.max(-H / 2, Math.min(H / 2, ctl.target.z)); ctl.target.y = Math.max(0, Math.min(2, ctl.target.y)) };
+  ctl.addEventListener('change', clampT);
+  let tw = null;
+  function tween(t1, c1, dur) { tw = { t0: ctl.target.clone(), t1, c0: cam.position.clone(), c1, k: 0, dur: dur || 1.3 } }
+  function flyTo(pt, dist) {
+    const off = cam.position.clone().sub(ctl.target); off.y = 0;
+    if (off.lengthSq() < .01) off.set(0, 0, 1);
+    off.setLength((dist || 9) * .75); off.y = (dist || 9) * .7;
+    tween(pt.clone(), pt.clone().add(off));
+  }
+  // orbit helpers (spherical around target)
+  const sph = new T.Spherical();
+  function orbit(dTheta, dPhi, zoom) {
+    const off = cam.position.clone().sub(ctl.target); sph.setFromVector3(off);
+    sph.theta += dTheta || 0;
+    sph.phi = Math.max(.15, Math.min(ctl.maxPolarAngle, sph.phi + (dPhi || 0)));
+    sph.radius = Math.max(ctl.minDistance, Math.min(ctl.maxDistance, sph.radius * (zoom || 1)));
+    off.setFromSpherical(sph); cam.position.copy(ctl.target).add(off);
+  }
+  function pan(dx, dz) {
+    const f = new T.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize();
+    const rgt = new T.Vector3(-f.z, 0, f.x), k = cam.position.distanceTo(ctl.target) * .03;
+    const mv = rgt.multiplyScalar(dx * k).add(f.multiplyScalar(dz * k));
+    ctl.target.add(mv); cam.position.add(mv); clampT();
+  }
+  const held = {};
+  const acts = { zin: () => orbit(0, 0, .97), zout: () => orbit(0, 0, 1.03), rl: () => orbit(-.03), rr: () => orbit(.03), tu: () => orbit(0, -.02), td: () => orbit(0, .02), pl: () => pan(-1, 0), pr: () => pan(1, 0), pu: () => pan(0, 1), pd: () => pan(0, -1) };
+
+  // on-canvas control cluster
+  const nav = document.createElement('div'); nav.className = 'mnav';
+  nav.innerHTML = `<button class="cmp" data-a="home" title="North up and reset (Home)" aria-label="Reset view, north up"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="1.5"/><g class="ndl"><path d="M20 5 L25 20 L20 18 L15 20Z" fill="#c8553a"/><path d="M20 35 L25 20 L20 22 L15 20Z" fill="currentColor" opacity=".6"/><text x="20" y="4" text-anchor="middle" font-size="7" fill="currentColor">N</text></g></svg></button>
+  <div class="mgrid">
+   <button data-h="zin" title="Zoom in (+)" aria-label="Zoom in">+</button><button data-h="tu" title="Tilt up (R)" aria-label="Tilt up">⤒</button><button data-h="zout" title="Zoom out (−)" aria-label="Zoom out">−</button>
+   <button data-h="rl" title="Rotate left (Q)" aria-label="Rotate left">⟲</button><button data-h="td" title="Tilt down (F)" aria-label="Tilt down">⤓</button><button data-h="rr" title="Rotate right (E)" aria-label="Rotate right">⟳</button>
+  </div>
+  <div class="mrow"><button data-a="prev" aria-label="Previous place">‹ Place</button><button data-a="next" aria-label="Next place">Place ›</button></div>
+  <button data-a="fs" class="fsb" aria-label="Full screen" title="Full screen">⛶</button>`;
+  box.appendChild(nav);
+  const status = document.createElement('div'); status.className = 'mstatus'; status.setAttribute('aria-live', 'polite'); box.appendChild(status);
+  nav.addEventListener('pointerdown', e => { const b = e.target.closest('[data-h]'); if (!b) return; e.preventDefault(); held[b.dataset.h] = 1; ctl.autoRotate = false; tw = null; b.setPointerCapture(e.pointerId) });
+  const release = e => { const b = e.target.closest('[data-h]'); if (b) held[b.dataset.h] = 0 };
+  nav.addEventListener('pointerup', release); nav.addEventListener('pointercancel', release); nav.addEventListener('lostpointercapture', release);
+  let curI = -1;
+  nav.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if (a === 'home') api.reset();
+    if (a === 'next' || a === 'prev') { const n = MAP.places.length; const i = curI < 0 ? 0 : (curI + (a === 'next' ? 1 : -1) + n) % n; box.dispatchEvent(new CustomEvent('pick', { detail: i })) }
+    if (a === 'fs') { try { document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen().catch(() => {}) } catch (err) {} }
+  });
+
+  // keyboard on the canvas
+  const keymap = { arrowleft: 'pl', a: 'pl', arrowright: 'pr', d: 'pr', arrowup: 'pu', w: 'pu', arrowdown: 'pd', s: 'pd', '+': 'zin', '=': 'zin', '-': 'zout', _: 'zout', q: 'rl', e: 'rr', r: 'tu', f: 'td' };
+  canvas.tabIndex = 0;
+  canvas.addEventListener('keydown', e => { const k = keymap[e.key.toLowerCase()]; if (k) { held[k] = 1; ctl.autoRotate = false; tw = null; e.preventDefault(); e.stopPropagation() } if (e.key === 'Home') api.reset() });
+  canvas.addEventListener('keyup', e => { const k = keymap[e.key.toLowerCase()]; if (k) held[k] = 0 });
+  canvas.addEventListener('blur', () => { for (const k in held) held[k] = 0 });
+  canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
+
+  // double-click the land to fly there
+  const ray = new T.Raycaster(), ndc = new T.Vector2();
+  canvas.addEventListener('dblclick', e => {
+    const rc = canvas.getBoundingClientRect(); ndc.set((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1);
+    ray.setFromCamera(ndc, cam); const hit = ray.intersectObject(land)[0];
+    if (hit) { flyTo(hit.point, Math.max(6, cam.position.distanceTo(ctl.target) * .6)); ctl.autoRotate = false }
+  });
+
+  // minimap: the painting with the current view
+  const mm = document.createElement('canvas'); mm.className = 'mmap'; mm.width = 300; mm.height = 200; mm.setAttribute('aria-label', 'Overview map: click to move the view');
+  box.appendChild(mm);
+  const mg = mm.getContext('2d');
+  function drawMini() {
+    if (!img.complete) return;
+    mg.drawImage(img, 0, 0, 300, 200);
+    mg.fillStyle = 'rgba(10,15,30,.25)'; mg.fillRect(0, 0, 300, 200);
+    MAP.places.forEach((p, i) => { mg.beginPath(); mg.arc(p.x * 300, p.y * 200, i === curI ? 6 : 4, 0, 7); mg.fillStyle = i === curI ? '#e3b44f' : '#c8553a'; mg.fill(); mg.lineWidth = 1.5; mg.strokeStyle = '#fff'; mg.stroke() });
+    const tx = (ctl.target.x / W + .5) * 300, tz = (ctl.target.z / H + .5) * 200;
+    const dir = Math.atan2(ctl.target.z - cam.position.z, ctl.target.x - cam.position.x);
+    const reach = Math.min(120, cam.position.distanceTo(ctl.target) * 6);
+    mg.beginPath(); mg.moveTo(tx - Math.cos(dir) * reach * .5, tz - Math.sin(dir) * reach * .5);
+    mg.arc(tx - Math.cos(dir) * reach * .5, tz - Math.sin(dir) * reach * .5, reach, dir - .45, dir + .45); mg.closePath();
+    mg.fillStyle = 'rgba(227,180,79,.28)'; mg.fill(); mg.strokeStyle = '#e3b44f'; mg.stroke();
+    mg.beginPath(); mg.arc(tx, tz, 3, 0, 7); mg.fillStyle = '#fff'; mg.fill();
+    const sx = (ship.position.x / W + .5) * 300, sz = (ship.position.z / H + .5) * 200;
+    mg.fillStyle = '#a8432a'; mg.fillRect(sx - 3, sz - 3, 6, 6);
+  }
+  let mmDrag = false;
+  const mmMove = e => { const rc = mm.getBoundingClientRect(); const u = (e.clientX - rc.left) / rc.width, v = (e.clientY - rc.top) / rc.height; const pt = toWorld(Math.max(0, Math.min(1, u)), Math.max(0, Math.min(1, v))); pt.y = Math.max(0, heightAt(u, v)); const d = pt.clone().sub(ctl.target); ctl.target.add(d); cam.position.add(d); clampT(); ctl.autoRotate = false; tw = null };
+  mm.addEventListener('pointerdown', e => { mmDrag = true; mm.setPointerCapture(e.pointerId); mmMove(e) });
+  mm.addEventListener('pointermove', e => { if (mmDrag) mmMove(e) });
+  mm.addEventListener('pointerup', () => mmDrag = false);
+
+  /* ---------- guided voyage ---------- */
+  const LEGS = [
+    'Out of Champa: twenty days and nights with a favourable wind, says Fei Xin.',
+    'Tuban: first landfall. Fresh water from the spring on the beach.',
+    'Half a day east along the coast to Gresik, the New Village.',
+    'Half a day south by ship to Surabaya; the big ships stop at the sandbars.',
+    '70 to 80 li upriver by small boat to the landing at Canggu.',
+    'A day and a half on foot southwest: Majapahit, where the king resides.'
+  ];
+  // where along the route each place lies
+  const samples = curve.getSpacedPoints(400);
+  const stopT = MAP.places.map(p => { const w = toWorld(p.x, p.y); let bi = 0, bd = 1e9; samples.forEach((q, i) => { const dd = (q.x - w.x) ** 2 + (q.z - w.z) ** 2; if (dd < bd) { bd = dd; bi = i } }); return bi / 400 });
+  let sailing = 0, st = 0, hold = 0, nextStop = 0, paused = false;
+  function say(t) { status.textContent = t; status.classList.toggle('on', !!t) }
+
   const api = {
-    sail() { st = 0; sailing = 1; ctl.autoRotate = false; },
-    reset() { cam.position.set(0, 19, 21); ctl.target.set(0, 0, 1.5); },
+    sail() {
+      if (sailing && !paused) { paused = true; box.dispatchEvent(new CustomEvent('sailstate', { detail: 'paused' })); return }
+      if (sailing && paused) { paused = false; box.dispatchEvent(new CustomEvent('sailstate', { detail: 'sailing' })); return }
+      st = 0; nextStop = 0; hold = 2.5; sailing = 1; paused = false; ctl.autoRotate = false; tw = null; say(LEGS[0]);
+      box.dispatchEvent(new CustomEvent('sailstate', { detail: 'sailing' }));
+    },
+    reset() { ctl.autoRotate = false; tween(HOME.t.clone(), HOME.c.clone()); },
     focus(i) {
-      const m = markers[i]; if (!m) return;
-      const to = m.g.position.clone();
-      tween(ctl.target.clone(), to, cam.position.clone(), to.clone().add(new T.Vector3(0, 6, 7)));
+      const m = markers[i]; if (!m) return; curI = i;
+      flyTo(m.g.position.clone(), 9);
       markers.forEach((k, j) => k.lab.classList.toggle('on', j === i));
       ctl.autoRotate = false;
     }
   };
-  let tw = null;
-  function tween(t0, t1, c0, c1) { tw = { t0, t1, c0, c1, k: 0 } }
 
   const v3 = new T.Vector3();
   let raf = 0, last = performance.now();
+  const needle = nav.querySelector('.ndl');
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.3, (now - last) / 1000); last = now;
     fit(r, cam, canvas);
+    for (const k in held) if (held[k]) for (let n = Math.max(1, Math.round(dt * 60)); n--;) acts[k]();
     if (tw) {
-      tw.k = Math.min(1, tw.k + dt / 1.2); const e = tw.k < .5 ? 2 * tw.k * tw.k : 1 - (-2 * tw.k + 2) ** 2 / 2;
+      tw.k = Math.min(1, tw.k + dt / tw.dur); const e = tw.k < .5 ? 2 * tw.k * tw.k : 1 - (-2 * tw.k + 2) ** 2 / 2;
       ctl.target.lerpVectors(tw.t0, tw.t1, e); cam.position.lerpVectors(tw.c0, tw.c1, e);
       if (tw.k >= 1) tw = null;
     }
-    if (sailing) { st = Math.min(1, st + dt / 16); setShip(st); const off = cam.position.clone().sub(ctl.target); ctl.target.lerp(ship.position, Math.min(1, dt * 2)); cam.position.copy(ctl.target).add(off.setLength(Math.max(9, Math.min(off.length(), 14)))); if (st >= 1) sailing = 0; }
+    if (sailing && !paused) {
+      if (hold > 0) hold -= dt;
+      else {
+        st = Math.min(1, st + dt / 22); setShip(st);
+        if (nextStop < stopT.length && st >= stopT[nextStop]) {
+          curI = nextStop; markers.forEach((k, j) => k.lab.classList.toggle('on', j === nextStop));
+          box.dispatchEvent(new CustomEvent('arrive', { detail: nextStop }));
+          say(LEGS[nextStop + 1]); hold = 3; nextStop++;
+        }
+        if (st >= 1) { sailing = 0; box.dispatchEvent(new CustomEvent('sailstate', { detail: 'done' })); setTimeout(() => say(''), 6000) }
+      }
+      const off = cam.position.clone().sub(ctl.target);
+      ctl.target.lerp(ship.position, Math.min(1, dt * 2));
+      cam.position.copy(ctl.target).add(off.setLength(Math.max(8, Math.min(off.length(), 13))));
+    }
     water.material.opacity = .24 + Math.sin(now / 1400) * .04;
     markers.forEach(m => { m.ball.position.y = 1.5 + Math.sin(now / 500 + m.p.x * 9) * .08; });
     ctl.update();
     r.render(scene, cam);
+    const az = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z);
+    needle.setAttribute('transform', `rotate(${az * 180 / Math.PI} 20 20)`);
+    drawMini();
     const w = canvas.clientWidth, h = canvas.clientHeight;
     markers.forEach(m => {
       v3.copy(m.g.position); v3.y += 1.9; v3.project(cam);
