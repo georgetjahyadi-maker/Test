@@ -5,6 +5,7 @@ import { BODY } from '../sim/content/bodies';
 import { terrainAt, biomesOf, FEATURES } from '../sim/content/terrain';
 import { fbm3, hashStr } from '../sim/core/noise';
 import { hex, type RGB, BAYER4 } from './pixel';
+import { earthLights, LIGHT_W, LIGHT_H } from './cityLights';
 
 const TEX_W = 512;
 const TEX_H = 256;
@@ -270,6 +271,7 @@ export function renderGlobe(img: ImageData, body: string, view: GlobeView, opts:
   const y0 = Math.max(0, Math.floor(c - outer)), y1 = Math.min(size - 1, Math.ceil(c + outer));
   const x0 = y0, x1 = y1;
   const relief = body === 'earth' ? 2.2 : 3.2;
+  const lights = body === 'earth' ? earthLights() : null;
   const steps = 14;
   for (let py = y0; py <= y1; py++) {
     for (let px = x0; px <= x1; px++) {
@@ -378,14 +380,19 @@ export function renderGlobe(img: ImageData, body: string, view: GlobeView, opts:
         g = g * (1 - a) + sky.cloudColor[1] * ck;
         b = b * (1 - a) + sky.cloudColor[2] * ck;
       }
-      // City lights on Earth's night side
-      if (body === 'earth' && kind === 0 && lambert < 0.02 && cloud < 0.5) {
-        const h = (tx * 7349 + ty * 9151) % 97;
-        if (h < 9 && Math.abs(lat) < 1.1 && tex.height[ti] > 0.25) {
-          const glow = Math.min(1, -lambert * 6 + 0.3);
-          r += 255 * glow * 0.7;
-          g += 205 * glow * 0.7;
-          b += 120 * glow * 0.7;
+      // City lights on Earth's night side: clustered where people live, dimmed under cloud
+      if (lights && kind === 0 && lambert < 0.1) {
+        const lx = Math.min(LIGHT_W - 1, Math.floor((lon / (Math.PI * 2)) * LIGHT_W));
+        const ly = Math.min(LIGHT_H - 1, Math.max(0, Math.floor((0.5 - lat / Math.PI) * LIGHT_H)));
+        let v = lights[ly * LIGHT_W + lx];
+        if (v > 0) {
+          const night = lambert < -0.06 ? 1 : (0.1 - lambert) / 0.16;
+          v *= night * (1 - cloud * 0.8);
+          // Dim sprawl is sodium amber; bright centres burn nearly white
+          const hot = v > 0.55 ? (v - 0.55) / 0.45 : 0;
+          r += v * 255;
+          g += v * (176 + 60 * hot);
+          b += v * (84 + 120 * hot);
         }
       }
       data[o] = r > 255 ? 255 : r;

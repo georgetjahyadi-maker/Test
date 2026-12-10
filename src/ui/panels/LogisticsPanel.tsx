@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useGame, run, toast } from '../../client/client';
-import { Panel, Stat, Bar, PageTitle, useNav, Tabs, NumberInput, PixelCanvas, X } from '../components';
+import { Panel, Stat, Bar, PageTitle, useNav, Tabs, NumberInput, X } from '../components';
 import { SITE } from '../../sim/content/sites';
 import { GOOD } from '../../sim/content/goods';
 import { fmtNum, fmtMoney, fmtPct, fmtTonnes, fmtDays } from '../../sim/core/format';
@@ -10,7 +10,7 @@ import { monthlyLaunchCap, shipOrderCost } from '../../sim/systems/logistics';
 import { designStats, planFor } from '../../sim/systems/designs';
 import { nodeLabel, type RoutePlan } from '../../sim/physics/engineering';
 import { REGION_NAME } from '../../sim/systems/markets';
-import { shipSprite } from '../../render/ships';
+import { ShipThumb } from '../ShipView';
 import type { GameState, Route, VehicleDesign } from '../../sim/types';
 
 type Tab = 'routes' | 'fleets' | 'shipyards' | 'shipments';
@@ -169,7 +169,7 @@ function RouteDetail({ r }: { r: Route }) {
           return (
             <div key={f.id} style={{ marginBottom: 10 }}>
               <div className="row">
-                {design && <PixelCanvas source={shipSprite(design)} scale={2} />}
+                {design && <span className="ship-card"><ShipThumb design={design} width={168} height={72} engines /></span>}
                 <span className="hl">{f.count} × {design?.name}</span>
                 <span className="tiny muted">condition {fmtPct(f.condition, 0)}</span>
               </div>
@@ -228,7 +228,7 @@ function Fleets() {
             const mine = f.owner === 'une';
             return (
               <tr key={f.id}>
-                <td>{d && <PixelCanvas source={shipSprite(d)} scale={1} />}</td>
+                <td style={{ width: 130 }}>{d && <ShipThumb design={d} width={120} height={50} />}</td>
                 <td className="hl">{d?.name ?? '?'}</td>
                 <td className="muted">{actorName(s, f.owner)}</td>
                 <td className="n">{f.count}</td>
@@ -304,7 +304,7 @@ function Shipyards() {
           </div>
           {d && st && (
             <div className="row" style={{ alignItems: 'flex-start' }}>
-              <PixelCanvas source={shipSprite(d)} scale={3} />
+              <span className="ship-card"><ShipThumb design={d} width={300} height={140} /></span>
               <div className="kv small" style={{ flex: 1 }}>
                 <span className="k">Dry mass</span><span className="v">{fmtTonnes(st.dryMass)}</span>
                 <span className="k">Delta-v empty / full</span><span className="v">{st.dvEmpty.toFixed(2)} / {st.dvFull.toFixed(2)} km/s</span>

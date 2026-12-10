@@ -36,6 +36,7 @@ export interface DesignStats {
   navLevel: number;
   commRange: 'none' | 'orbital' | 'cislunar' | 'interplanetary';
   docking: boolean;
+  landingGear: boolean;
   transferSpeed: number;
   combat: number;
   defense: number;
@@ -71,6 +72,7 @@ export function computeDesignStats(design: Pick<VehicleDesign, 'components' | 's
   let aero = 0, nav = 0, docking = false, transferSpeed = 1, combat = 0, defense = 0, sensor = 0, shielding = 0;
   let comm: DesignStats['commRange'] = 'none';
   let engineCount = 0;
+  let landingGear = false, failureMult = 1, enduranceBonus = 0;
   const counts: Record<string, number> = {};
   for (const id in design.components) {
     const n = Math.max(0, Math.floor(design.components[id] ?? 0));
@@ -104,7 +106,10 @@ export function computeDesignStats(design: Pick<VehicleDesign, 'components' | 's
     }
     if (c.heat) heat += c.heat * n;
     if (c.radiator) radiator += c.radiator * n;
-    if (c.aeroshell) aero += 300 * n;
+    if (c.aeroshell) aero += (c.aeroCapacity ?? 300) * n;
+    if (c.landingGear) landingGear = true;
+    if (c.failureMult) failureMult *= c.failureMult;
+    if (c.enduranceMult) enduranceBonus += (c.enduranceMult - 1) * Math.min(3, n);
     if (c.navLevel) nav = Math.max(nav, c.navLevel);
     if (c.commRange && COMM_RANK[c.commRange] > COMM_RANK[comm]) comm = c.commRange;
     if (c.docking) docking = true;
@@ -114,6 +119,9 @@ export function computeDesignStats(design: Pick<VehicleDesign, 'components' | 's
     if (c.sensor) sensor += c.sensor * n;
     if (c.shielding) shielding = Math.max(shielding, c.shielding);
   }
+  // Redundancy and oversight cut the failure rate; they do not stack with numbers
+  reliability = 1 - (1 - reliability) * failureMult;
+  if (Number.isFinite(endurance)) endurance = Math.round(endurance * (1 + enduranceBonus));
   const structureMass = compMass * structure.massFraction;
   for (const g in structure.goods) goods[g] = (goods[g] ?? 0) + structure.goods[g] * structureMass;
   const dryMass = compMass + structureMass;
@@ -189,7 +197,7 @@ export function computeDesignStats(design: Pick<VehicleDesign, 'components' | 's
     endurance: crew > 0 ? endurance : Infinity, spinGravity: spin, thrust: thrustEff, isp, ve, dvEmpty, dvFull,
     accelFull, accelEmpty, powerGen, solarGen, powerReq: powerNeeded, heatGen, radiatorCap: radiator,
     reliability, cost, goods, complexity, buildMonths, maintenancePerYear, aeroCapacity: aero, navLevel: nav,
-    commRange: comm, docking, transferSpeed, combat, defense, sensor, combatRating, lowThrust, propellantless,
+    commRange: comm, docking, landingGear, transferSpeed, combat, defense, sensor, combatRating, lowThrust, propellantless,
     beamSail, fusionFuelRate, shielding, role: 'general', errors, warnings, techMissing, counts,
   };
   stats.role = classifyRole(stats);
@@ -412,7 +420,7 @@ export function planRoute(stats: DesignStats, fromNode: string, toNode: string, 
       } else transit += helioDays;
     }
   }
-  const turnaround = 8 * stats.transferSpeed + surfaceNodes.length * 2;
+  const turnaround = 8 * stats.transferSpeed + surfaceNodes.length * (stats.landingGear ? 1 : 2);
   let rtt = 2 * transit + turnaround;
   if (helio && !fast) {
     const raw = 2 * transit + wait + turnaround;
@@ -429,7 +437,7 @@ export function planRoute(stats: DesignStats, fromNode: string, toNode: string, 
   const rel = Math.min(0.99995, stats.reliability + ctx.reliabilityBonus);
   // Component reliability is per mission cycle; reusable vehicles with abort modes lose a
   // small fraction of that as hulls (about 1 in 500 flights for a typical 2048 freighter)
-  const lossChance = Math.min(0.05, (1 - rel) * 0.1 * (1 + burns * 0.1));
+  const lossChance = Math.min(0.05, (1 - rel) * 0.1 * (1 + burns * 0.1)) * (stats.landingGear && surfaceNodes.length > 0 ? 0.7 : 1);
   const feasible = issues.length === 0 && (payload > 0 || stats.crew > 0);
   if (issues.length === 0 && payload <= 0 && stats.crew <= 0) issues.push('The ship cannot carry any payload on this route.');
   return {

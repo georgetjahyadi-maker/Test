@@ -92,3 +92,41 @@ export const DESIGN_TEMPLATES: DesignTemplate[] = [
 ];
 
 export const DESIGN_TEMPLATE: Record<string, DesignTemplate> = Object.fromEntries(DESIGN_TEMPLATES.map((d) => [d.id, d]));
+
+/**
+ * Worked examples offered in the ship designer as starting points. They show off parts that
+ * the published designs do not use. Nothing in the simulation builds them on its own.
+ */
+export const DESIGNER_EXAMPLES: DesignTemplate[] = [
+  {
+    id: 'ex_lander', name: 'Heron Lunar Lander', techs: [], structure: 'aluminium',
+    components: { eng_kick: 4, tank_sphere: 1, cargo_bay: 1, dock_legs: 1, nav_auto: 1, nav_rcs: 1, comm_radio: 1, dock_port: 1, pwr_fuelcell: 1, rad_panel: 1 },
+    note: 'A squat lander on four simple engines, with legs and thrusters for rough ground.',
+  },
+  {
+    id: 'ex_hauler', name: 'Mule Container Hauler', techs: [], structure: 'steel',
+    components: { eng_hydrolox: 2, tank_large: 1, cargo_container: 4, dock_arm: 1, nav_auto: 1, comm_radio: 1, dock_port: 1, pwr_solar: 1 },
+    note: 'Container racks on a spine, with an arm to load itself.',
+  },
+  {
+    id: 'ex_ferry', name: 'Kestrel Crew Ferry', techs: [], structure: 'aluminium',
+    components: { eng_methalox: 1, tank_sphere: 1, hab_capsule: 2, hab_cupola: 1, shield_whipple: 1, nav_rcs: 1, comm_radio: 1, dock_port: 1, pwr_solar: 1, rad_panel: 1 },
+    note: 'Eight seats, a command deck and debris shields for the run to lunar orbit.',
+  },
+  {
+    id: 'ex_iontug', name: 'Glacier Ion Tug', techs: [], structure: 'aluminium',
+    components: { eng_ion: 4, tank_argon: 2, cargo_container: 2, nav_auto: 1, comm_dish: 1, dock_port: 1, pwr_solar: 5, rad_panel: 1 },
+    note: 'Slow and very frugal: gridded ion engines on solar power.',
+  },
+  {
+    id: 'ex_survey', name: 'Lookout Survey Cutter', techs: [], structure: 'aluminium',
+    components: { eng_methalox: 1, tank_small: 2, sensor_radar: 1, pwr_rtg: 1, pwr_solar: 3, rad_panel: 1, nav_auto: 1, comm_dish: 1, dock_port: 1 },
+    note: 'A radar picket that keeps its avionics alive on a radioisotope generator.',
+  },
+  {
+    id: 'ex_liner', name: 'Meadow Long-Haul Transport', techs: [], structure: 'aluminium',
+    components: { eng_hydrolox: 2, tank_large: 2, hab_module: 1, hab_garden: 2, hab_cupola: 1, shield_water: 1, nav_auto: 1, nav_rcs: 1, comm_dish: 1, dock_port: 1, pwr_solar: 2, rad_panel: 1 },
+    note: 'Gardens stretch the supplies of a twelve-berth habitat to nearly three years.',
+  },
+];
+

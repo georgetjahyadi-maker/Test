@@ -1,5 +1,5 @@
 // The command API: every state change requested by the player goes through here.
-import type { GameState, CommandResult, CollectorDesign, Settlement } from './types';
+import type { GameState, CommandResult, CollectorDesign, Settlement, Livery, ShipLayout } from './types';
 import { FACILITY } from './content/facilities';
 import { COMPONENT, STRUCTURE } from './content/components';
 import { TECH } from './content/techs';
@@ -39,7 +39,7 @@ export type Command =
   | { type: 'grantStatus'; settlementId: string; status: Settlement['status'] }
   | { type: 'renameSettlement'; settlementId: string; name: string }
   | { type: 'setFamilies'; settlementId: string; allowed: boolean }
-  | { type: 'createDesign'; name: string; structure: string; components: Record<string, number> }
+  | { type: 'createDesign'; name: string; structure: string; components: Record<string, number>; livery?: Livery; layout?: ShipLayout }
   | { type: 'retireDesign'; designId: string }
   | { type: 'orderShips'; designId: string; count: number; shipyard: string; routeId?: string }
   | { type: 'createRoute'; origin: string; destination: string; mode: 'supply' | 'export' | 'both'; name?: string }
@@ -59,6 +59,17 @@ export type Command =
   | { type: 'setAutoPause'; category: string; value: boolean }
   | { type: 'repayDebt'; amount: number }
   | { type: 'issueBonds'; amount: number };
+
+const LIVERY_PATTERNS = ['plain', 'stripe', 'bands', 'chevron', 'checker', 'half'];
+
+/** Accept only well-formed paint schemes from the client. */
+function cleanLivery(l: Livery | undefined): Livery | null {
+  if (!l || typeof l !== 'object') return null;
+  const colour = /^#[0-9a-fA-F]{6}$/;
+  if (typeof l.primary !== 'string' || typeof l.accent !== 'string' || !colour.test(l.primary) || !colour.test(l.accent)) return null;
+  if (!LIVERY_PATTERNS.includes(l.pattern)) return null;
+  return { primary: l.primary.toLowerCase(), accent: l.accent.toLowerCase(), pattern: l.pattern };
+}
 
 export function applyCommand(s: GameState, cmd: Command): CommandResult {
   if (s.gameOver && cmd.type !== 'setAutoPause') return { ok: false, error: 'The campaign has ended.' };
@@ -138,6 +149,9 @@ export function applyCommand(s: GameState, cmd: Command): CommandResult {
       const stats = computeDesignStats({ structure: cmd.structure, components: comps });
       const name = cmd.name.trim().slice(0, 40) || 'Untitled design';
       const d = createDesign(s, name, 'une', cmd.structure, comps, stats.role);
+      const livery = cleanLivery(cmd.livery);
+      if (livery) d.livery = livery;
+      if (cmd.layout === 'inline' || cmd.layout === 'radial') d.layout = cmd.layout;
       return { ok: true, id: d.id };
     }
     case 'retireDesign': {

@@ -252,6 +252,14 @@ export interface ComponentDef {
   aeroshell?: boolean;
   fusionFuelRate?: number; // tonnes fusion fuel per tonne propellant
   beamSail?: boolean;
+  /** Entry mass one aeroshell unit protects, in tonnes (300 if not given). */
+  aeroCapacity?: number;
+  /** Legs for surface landings: shorter turnarounds and fewer losses on surface legs. */
+  landingGear?: boolean;
+  /** Multiplies the chance that a mission fails (below 1 is safer). Counted once per component type. */
+  failureMult?: number;
+  /** Multiplies crew endurance; up to three units count. */
+  enduranceMult?: number;
 }
 
 export interface TechDef {
@@ -715,6 +723,19 @@ export interface VehicleDesign {
   components: Record<string, number>;
   role: string;
   obsolete?: boolean;
+  /** Paint scheme. Cosmetic only. */
+  livery?: Livery;
+  /** How tanks and cargo are arranged around the spine. Cosmetic only. */
+  layout?: ShipLayout;
+}
+
+export type LiveryPattern = 'plain' | 'stripe' | 'bands' | 'chevron' | 'checker' | 'half';
+export type ShipLayout = 'inline' | 'radial';
+
+export interface Livery {
+  primary: string;
+  accent: string;
+  pattern: LiveryPattern;
 }
 
 export interface Fleet {

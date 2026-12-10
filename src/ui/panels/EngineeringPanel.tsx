@@ -1,23 +1,25 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useGame, run, toast } from '../../client/client';
 import { Panel, PageTitle, Tabs, PixelCanvas } from '../components';
 import { COMPONENTS, COMPONENT, STRUCTURES, STRUCTURE } from '../../sim/content/components';
-import { DESIGN_TEMPLATES } from '../../sim/content/templates';
+import { DESIGN_TEMPLATES, DESIGNER_EXAMPLES } from '../../sim/content/templates';
 import { TECH } from '../../sim/content/techs';
 import { G0 } from '../../sim/content/bodies';
-import { fmtNum, fmtMoney, fmtPct, fmtTonnes, fmtPower, fmtSci } from '../../sim/core/format';
+import { fmtNum, fmtMoney, fmtPct, fmtTonnes, fmtPower, fmtSci, fmtDays } from '../../sim/core/format';
 import { formatDate } from '../../sim/core/time';
 import { actorName } from '../../sim/systems/helpers';
-import { computeDesignStats, planRoute } from '../../sim/physics/engineering';
+import { computeDesignStats, planRoute, type DesignStats, type PlanContext } from '../../sim/physics/engineering';
+import { applyFix, autoFix, diagnoseDesign, diagnoseMission, systemStatus, type DesignFix, type DesignIssue } from '../../sim/physics/designAdvisor';
 import { getGraph } from '../../sim/physics/deltav';
 import { designStats, refuelPredicate } from '../../sim/systems/designs';
 import { mod } from '../../sim/systems/modifiers';
 import { collectorMods } from '../../sim/systems/dyson';
 import { computeCollectorStats, CELL_TYPES, COLLECTOR_STRUCTURES, TRANSMISSION, STATION_KEEPING, REPAIR } from '../../sim/physics/dysonCalc';
-import { shipSprite } from '../../render/ships';
+import { defaultLivery, LIVERY_ACCENTS, LIVERY_PRIMARIES } from '../../render/shipModel';
 import { makeCanvas, ctx2d } from '../../render/pixel';
+import { PartThumb, ShipThumb, ShipViewport } from '../ShipView';
 import { PlanView } from './LogisticsPanel';
-import type { CollectorDesign, ComponentCategory, GameState } from '../../sim/types';
+import type { CollectorDesign, ComponentCategory, GameState, Livery, LiveryPattern, ShipLayout } from '../../sim/types';
 
 type Tab = 'designer' | 'designs' | 'collectors';
 
@@ -25,27 +27,42 @@ interface Draft {
   name: string;
   structure: string;
   components: Record<string, number>;
+  livery?: Livery;
+  layout?: ShipLayout;
 }
 
 const CATEGORY_ORDER: { id: ComponentCategory; label: string }[] = [
-  { id: 'propulsion', label: 'Propulsion' },
+  { id: 'propulsion', label: 'Engines' },
   { id: 'tank', label: 'Tanks' },
   { id: 'power', label: 'Power' },
-  { id: 'thermal', label: 'Thermal' },
-  { id: 'habitation', label: 'Habitation' },
-  { id: 'shielding', label: 'Shielding' },
+  { id: 'thermal', label: 'Cooling' },
+  { id: 'habitation', label: 'Crew' },
+  { id: 'shielding', label: 'Shields' },
   { id: 'cargo', label: 'Cargo' },
-  { id: 'navigation', label: 'Navigation' },
-  { id: 'communication', label: 'Communication' },
+  { id: 'navigation', label: 'Guidance' },
+  { id: 'communication', label: 'Comms' },
   { id: 'docking', label: 'Docking' },
   { id: 'aero', label: 'Aero' },
   { id: 'weapon', label: 'Weapons' },
   { id: 'sensor', label: 'Sensors' },
 ];
 
+const PATTERNS: { id: LiveryPattern; label: string }[] = [
+  { id: 'plain', label: 'Plain' },
+  { id: 'bands', label: 'Bands' },
+  { id: 'stripe', label: 'Stripes' },
+  { id: 'chevron', label: 'Chevron' },
+  { id: 'checker', label: 'Checks' },
+  { id: 'half', label: 'Two-tone' },
+];
+
+const HULL_SHORT: Record<string, string> = { aluminium: 'Aluminium', steel: 'Steel', titanium: 'Titanium', composite: 'Composite', nanotube: 'Nanotube' };
+
+const STARTER: Draft = { name: 'New design', structure: 'aluminium', components: { eng_methalox: 1, tank_small: 2, cargo_bay: 1, nav_auto: 1, comm_radio: 1, dock_port: 1, pwr_solar: 1 } };
+
 export function EngineeringPanel() {
   const [tab, setTab] = useState<Tab>('designer');
-  const [draft, setDraft] = useState<Draft>({ name: 'New design', structure: 'aluminium', components: { eng_methalox: 1, tank_small: 2, cargo_bay: 1, nav_auto: 1, comm_radio: 1, dock_port: 1, pwr_solar: 1 } });
+  const [draft, setDraft] = useState<Draft>(STARTER);
   return (
     <div className="page" style={{ maxWidth: 'none' }}>
       <PageTitle title="Engineering" sub="Designs obey the rocket equation, thermodynamics and orbital mechanics. Every number shown is computed, not assigned." />
@@ -61,87 +78,279 @@ function techName(id: string): string {
   return TECH[id]?.name ?? id.replace(/_/g, ' ');
 }
 
+/** Reference trips for the "where can it go" table. */
+const ENVELOPE: { from: string; to: string; label: string }[] = [
+  { from: 'leo', to: 'geo', label: 'Geostationary orbit' },
+  { from: 'leo', to: 'llo', label: 'Lunar orbit' },
+  { from: 'llo', to: 'luna_shackleton', label: 'Moon landing (from lunar orbit)' },
+  { from: 'leo', to: 'nea_bennu', label: 'Near-Earth asteroid' },
+  { from: 'leo', to: 'lmo', label: 'Mars orbit' },
+  { from: 'lmo', to: 'mars_arcadia', label: 'Mars landing (from Mars orbit)' },
+  { from: 'leo', to: 'ceres_orbit', label: 'Ceres' },
+  { from: 'leo', to: 'callisto_lo', label: 'Jupiter system' },
+  { from: 'leo', to: 'titan_lo', label: 'Saturn system' },
+];
+
+const MASS_GROUPS: { id: string; label: string; color: string; cats: ComponentCategory[] }[] = [
+  { id: 'eng', label: 'Engines', color: '#ff9f43', cats: ['propulsion'] },
+  { id: 'tank', label: 'Tanks', color: '#4da3ff', cats: ['tank'] },
+  { id: 'pwr', label: 'Power and cooling', color: '#ffd84d', cats: ['power', 'thermal'] },
+  { id: 'hab', label: 'Crew and shielding', color: '#5fd38a', cats: ['habitation', 'shielding'] },
+  { id: 'sys', label: 'Cargo bays and systems', color: '#b98cff', cats: ['cargo', 'navigation', 'communication', 'docking', 'aero', 'weapon', 'sensor'] },
+];
+
+function Gauge({ label, text, value, max, color, mark, bad }: { label: string; text: string; value: number; max: number; color: string; mark?: number; bad?: boolean }) {
+  const w = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+  return (
+    <div className="gauge">
+      <div className="gh"><span className="muted">{label}</span><span style={{ color: bad ? 'var(--c-bad)' : '#fff' }}>{text}</span></div>
+      <div className="gb">
+        <i style={{ width: `${w}%`, background: bad ? 'var(--c-bad)' : color }} />
+        {mark !== undefined && max > 0 && mark <= max && <em style={{ left: `${Math.min(100, (mark / max) * 100)}%` }} />}
+      </div>
+    </div>
+  );
+}
+
+function IssueCard({ issue, onFix }: { issue: DesignIssue; onFix: (f: DesignFix) => void }) {
+  return (
+    <div className={`issue ${issue.severity}`}>
+      <div className="t"><span className="sev">{issue.severity === 'error' ? 'PROBLEM' : issue.severity === 'warning' ? 'WARNING' : 'IDEA'}</span>{issue.title}</div>
+      <div className="w">{issue.why}</div>
+      {issue.fixes.length > 0 && (
+        <div className="fx">
+          {issue.fixes.map((f, i) => <button key={i} className="fix" onClick={() => onFix(f)}>{f.label}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Designer({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
   const s = useGame()!;
   const knownCount = Object.values(s.tech).filter((t) => t.known).length;
   const known = (t: string) => !!s.tech[t]?.known;
-  const stats = useMemo(() => computeDesignStats({ structure: draft.structure, components: draft.components }, known), [draft, knownCount]);
-  const sprite = useMemo(() => shipSprite({ id: 'draft', structure: draft.structure, components: draft.components }), [draft.structure, draft.components]);
+  const core = useMemo(() => ({ structure: draft.structure, components: draft.components }), [draft.structure, draft.components]);
+  const stats = useMemo(() => computeDesignStats(core, known), [core, knownCount]);
+  const issues = useMemo(() => diagnoseDesign(core, known), [core, knownCount]);
   const [cat, setCat] = useState<ComponentCategory>('propulsion');
+  const [selected, setSelected] = useState<string | null>(null);
+  const history = useRef<Draft[]>([]);
+  const [, bump] = useState(0);
+
+  const change = (next: Draft) => {
+    history.current.push(draft);
+    if (history.current.length > 60) history.current.shift();
+    setDraft(next);
+  };
+  const undo = () => {
+    const prev = history.current.pop();
+    if (prev) setDraft(prev);
+    bump((x) => x + 1);
+  };
   const set = (id: string, n: number) => {
     const c = { ...draft.components };
     if (n <= 0) delete c[id];
     else c[id] = Math.min(64, n);
-    setDraft({ ...draft, components: c });
+    change({ ...draft, components: c });
   };
+  const fix = (f: DesignFix) => {
+    const next = applyFix(core, f);
+    change({ ...draft, structure: next.structure, components: next.components });
+    const added = Object.keys(f.delta).find((id) => f.delta[id] > 0);
+    if (added) {
+      setSelected(added);
+      setCat(COMPONENT[added].category);
+    }
+  };
+  const fixAll = () => {
+    const r = autoFix(core, known);
+    if (!r.applied.length) return;
+    change({ ...draft, structure: r.draft.structure, components: r.draft.components });
+    toast(`Applied ${r.applied.length} fix${r.applied.length > 1 ? 'es' : ''}: the design is now flightworthy.`, 'ok');
+  };
+  const select = (id: string | null) => {
+    setSelected(id);
+    if (id && COMPONENT[id]) setCat(COMPONENT[id].category);
+  };
+
   const nodes = useMemo(() => {
     const g = getGraph();
     return Object.values(g.nodes).sort((a, b) => a.label.localeCompare(b.label));
   }, []);
   const [from, setFrom] = useState('leo');
   const [to, setTo] = useState('llo');
-  const plan = useMemo(() => planRoute(stats, from, to, {
+  const month = s.day - (s.day % 30);
+  const ctxFor = (st: DesignStats, origin: string): PlanContext => ({
     aerocaptureTech: known('aerocapture'),
-    refuelAt: refuelPredicate(s, stats.propellantless ? null : stats.propType, from),
+    refuelAt: refuelPredicate(s, st.propellantless ? null : st.propType, origin),
     beamNetworkW: s.swarm.transmittedW,
     reliabilityBonus: mod(s, 'reliability'),
-  }), [stats, from, to, s.day - (s.day % 30)]);
+  });
+  const plan = useMemo(() => planRoute(stats, from, to, ctxFor(stats, from)), [stats, from, to, month]);
+  const missionIssues = useMemo(() => (plan.feasible ? [] : diagnoseMission(core, known, (st) => planRoute(st, from, to, ctxFor(st, from)))), [core, knownCount, from, to, month, plan.feasible]);
+  const envelope = useMemo(() => ENVELOPE.map((e) => ({ ...e, plan: planRoute(stats, e.from, e.to, ctxFor(stats, e.from)) })), [stats, month]);
+
   const wetFull = stats.dryMass + stats.propCapacity + stats.payload;
   const twr = (gs: number) => (wetFull > 0 ? stats.thrust / (wetFull * gs * G0) : 0);
+  const livery = draft.livery ?? defaultLivery(draft.structure);
+  const shipDesign = useMemo(() => ({ structure: draft.structure, components: draft.components, livery: draft.livery, layout: draft.layout }), [draft.structure, draft.components, draft.livery, draft.layout]);
+  const errors = issues.filter((i) => i.severity === 'error');
+  const fixable = errors.some((i) => i.fixes.length > 0);
+  const catCount = (id: ComponentCategory) => Object.keys(draft.components).reduce((a, k) => a + (COMPONENT[k]?.category === id ? draft.components[k] : 0), 0);
+  const sel = selected && COMPONENT[selected] ? COMPONENT[selected] : null;
+  const selN = sel ? draft.components[sel.id] ?? 0 : 0;
+  const selLocked = !!sel?.tech && !known(sel.tech);
+
+  const groupMass = MASS_GROUPS.map((g) => ({ ...g, mass: Object.keys(stats.counts).reduce((a, id) => a + (g.cats.includes(COMPONENT[id].category) ? COMPONENT[id].mass * stats.counts[id] : 0), 0) }));
+  const massParts = [
+    { label: 'Hull structure', color: '#7d8b99', mass: stats.structureMass },
+    ...groupMass,
+    { label: 'Propellant', color: '#2f5f9e', mass: stats.propCapacity },
+    { label: 'Payload', color: '#e6edf3', mass: stats.payload },
+  ].filter((p) => p.mass > 0);
+  const dvMax = Math.max(10, stats.dvEmpty * 1.08);
+  const sys = systemStatus(stats);
+
   return (
-    <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 360px) minmax(0, 1fr) minmax(0, 380px)' }}>
-      <Panel title="Components" accent="science">
-        <div className="row" style={{ marginBottom: 6 }}>
-          <span className="small muted">Hull</span>
-          <select value={draft.structure} onChange={(e) => setDraft({ ...draft, structure: e.target.value })}>
-            {STRUCTURES.map((st) => <option key={st.id} value={st.id} disabled={!!st.tech && !known(st.tech)}>{st.name}{st.tech && !known(st.tech) ? ' (locked)' : ''}</option>)}
-          </select>
+    <div className="designer">
+      {/* ------------------------------------------------------------ parts */}
+      <Panel title="Parts" accent="science" right={<span className="tiny muted">{Object.values(draft.components).reduce((a, b) => a + b, 0)} fitted</span>}>
+        <div className="tiny muted" style={{ marginBottom: 3 }}>HULL MATERIAL</div>
+        <div className="hulls">
+          {STRUCTURES.map((st) => {
+            const locked = !!st.tech && !known(st.tech);
+            return (
+              <button key={st.id} className={`hull ${draft.structure === st.id ? 'on' : ''}`} disabled={locked} title={`${st.description}${locked ? ` Requires ${techName(st.tech!)}.` : ''}`} onClick={() => change({ ...draft, structure: st.id })}>
+                <i style={{ background: defaultLivery(st.id).primary }} />
+                <span>{HULL_SHORT[st.id] ?? st.name}</span>
+                <b>{fmtPct(st.massFraction, 0)}</b>
+              </button>
+            );
+          })}
         </div>
-        <div className="tiny muted" style={{ marginBottom: 6 }}>{STRUCTURE[draft.structure]?.description} Structure mass {fmtPct(STRUCTURE[draft.structure]?.massFraction ?? 0, 1)} of components.</div>
-        <div className="row" style={{ gap: 3, marginBottom: 6 }}>
-          {CATEGORY_ORDER.map((c) => <button key={c.id} className={`btn small ${cat === c.id ? 'primary' : ''}`} onClick={() => setCat(c.id)}>{c.label}</button>)}
+        <div className="tiny muted" style={{ margin: '4px 0 8px' }}>{STRUCTURE[draft.structure]?.description} The hull weighs {fmtPct(STRUCTURE[draft.structure]?.massFraction ?? 0, 1)} of what it carries.</div>
+        <div className="cat-grid">
+          {CATEGORY_ORDER.map((c) => {
+            const n = catCount(c.id);
+            return <button key={c.id} className={cat === c.id ? 'on' : ''} onClick={() => setCat(c.id)}>{c.label}{n > 0 && <b>{n}</b>}</button>;
+          })}
         </div>
-        <div className="col" style={{ gap: 4, maxHeight: 520, overflow: 'auto' }}>
+        <div className="col parts-list">
           {COMPONENTS.filter((c) => c.category === cat).map((c) => {
             const locked = !!c.tech && !known(c.tech);
             const n = draft.components[c.id] ?? 0;
             return (
-              <div key={c.id} style={{ border: '1px solid var(--border)', padding: '5px 7px', opacity: locked ? 0.5 : 1, background: n > 0 ? '#101d2e' : undefined }}>
-                <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-                  <span className="hl small" title={c.description}>{c.name}</span>
-                  <span className="row" style={{ flexWrap: 'nowrap', gap: 3 }}>
-                    <button className="btn small" disabled={n <= 0} onClick={() => set(c.id, n - 1)}>−</button>
-                    <span style={{ minWidth: 18, textAlign: 'center' }}>{n}</span>
-                    <button className="btn small" disabled={locked} onClick={() => set(c.id, n + 1)}>+</button>
-                  </span>
+              <div key={c.id} className={`part ${n > 0 ? 'fitted' : ''} ${selected === c.id ? 'sel' : ''} ${locked ? 'locked' : ''}`} onClick={() => setSelected(selected === c.id ? null : c.id)} title={c.description}>
+                <PartThumb id={c.id} />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', gap: 4 }}>
+                    <span className="hl small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
+                    <span className="stepper" onClick={(e) => e.stopPropagation()}>
+                      <button className="btn small" disabled={n <= 0} onClick={() => set(c.id, n - 1)}>−</button>
+                      <span className="n">{n}</span>
+                      <button className="btn small" onClick={() => { set(c.id, n + 1); setSelected(c.id); }}>+</button>
+                    </span>
+                  </div>
+                  <div className="tiny muted">{componentSummary(c.id)}</div>
+                  {locked && <div className="tiny warn">Needs {techName(c.tech!)}</div>}
                 </div>
-                <div className="tiny muted">{componentSummary(c.id)}</div>
-                {locked && <div className="tiny warn">Requires {techName(c.tech!)}</div>}
               </div>
             );
           })}
         </div>
       </Panel>
-      <div className="col" style={{ gap: 12 }}>
-        <Panel title="Blueprint" accent="science" right={<span className="tag c-science">{stats.role}</span>}>
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 10, background: '#05080d', border: '1px solid var(--border)' }}>
-            <PixelCanvas source={sprite} scale={Math.max(2, Math.min(5, Math.floor(420 / Math.max(1, sprite.width))))} />
+
+      {/* ------------------------------------------------------------ ship */}
+      <div className="col" style={{ gap: 12, minWidth: 0 }}>
+        <Panel title="Ship" accent="science" right={<>
+          <span className="tag c-science">{stats.role}</span>
+          {errors.length === 0 ? <span className="tag c-good">flightworthy</span> : <span className="tag c-bad">{errors.length} problem{errors.length > 1 ? 's' : ''}</span>}
+        </>}>
+          <ShipViewport design={shipDesign} height={360} selected={selected} onSelect={select} countOf={(id) => draft.components[id] ?? 0} />
+          <div className="sys-strip">
+            {sys.map((x) => (
+              <div key={x.id} className={`sys ${x.ok ? '' : 'bad'}`} title={x.ok ? `${x.label}: in order` : `${x.label}: see the design review below`}>
+                <div className="k">{x.ok ? '✓' : '✕'} {x.label}</div>
+                <div className="v">{x.note}</div>
+              </div>
+            ))}
+          </div>
+          <div className="sel-bar">
+            {sel ? (
+              <>
+                <PartThumb id={sel.id} width={92} height={60} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+                    <span className="hl">{sel.name} <span className="muted small">× {selN}</span></span>
+                    <span className="stepper">
+                      <button className="btn small" disabled={selN <= 0} onClick={() => set(sel.id, selN - 1)}>−</button>
+                      <button className="btn small" onClick={() => set(sel.id, selN + 1)}>+</button>
+                      <button className="btn small danger" disabled={selN <= 0} onClick={() => set(sel.id, 0)}>Remove</button>
+                    </span>
+                  </div>
+                  <div className="tiny muted">{componentSummary(sel.id)}</div>
+                  <div className="small" style={{ color: '#aebccb' }}>{sel.description}</div>
+                  {selLocked && <div className="tiny warn">Needs {techName(sel.tech!)}</div>}
+                </div>
+              </>
+            ) : (
+              <span className="small muted">Click any part of the ship, or a card on the left, to see what it is and change how many are fitted.</span>
+            )}
           </div>
           <div className="row" style={{ marginTop: 8 }}>
-            <input type="text" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} style={{ flex: 1 }} />
-            <button className="btn primary" disabled={stats.errors.length > 0} onClick={async () => { const r = await run({ type: 'createDesign', name: draft.name, structure: draft.structure, components: draft.components }); if (r.ok) toast(`Design registered: ${draft.name}`, 'ok'); }}>Register design</button>
+            <input type="text" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} style={{ flex: 1, minWidth: 120 }} />
+            <button className="btn primary" disabled={stats.errors.length > 0} title={stats.errors.length > 0 ? 'Fix the problems in the design review first' : 'Add this design to the registry so shipyards can build it'} onClick={async () => {
+              const r = await run({ type: 'createDesign', name: draft.name, structure: draft.structure, components: draft.components, livery: draft.livery, layout: draft.layout });
+              if (r.ok) toast(`Design registered: ${draft.name}`, 'ok');
+            }}>Register design</button>
+            <button className="btn" disabled={history.current.length === 0} onClick={undo}>Undo</button>
             <select value="" onChange={(e) => {
-              const t = DESIGN_TEMPLATES.find((x) => x.id === e.target.value);
-              if (t) setDraft({ name: `${t.name} (variant)`, structure: t.structure, components: { ...t.components } });
+              const v = e.target.value;
+              if (v === 'blank') return change({ name: 'New design', structure: draft.structure, components: {}, livery: draft.livery });
+              const t = DESIGN_TEMPLATES.find((x) => x.id === v) ?? DESIGNER_EXAMPLES.find((x) => x.id === v);
+              if (t) change({ name: `${t.name} (variant)`, structure: t.structure, components: { ...t.components }, livery: draft.livery });
             }}>
-              <option value="">start from template…</option>
-              {DESIGN_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              <option value="">start from…</option>
+              <option value="blank">Empty hull (the review will guide you)</option>
+              <optgroup label="Example builds">
+                {DESIGNER_EXAMPLES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </optgroup>
+              <optgroup label="Published designs">
+                {DESIGN_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </optgroup>
             </select>
           </div>
-          {stats.errors.map((e, i) => <div key={i} className="note bad small" style={{ marginTop: 6 }}>{e}</div>)}
-          {stats.techMissing.length > 0 && <div className="note warn small" style={{ marginTop: 6 }}>Uses technology not yet available: {stats.techMissing.map(techName).join(', ')}</div>}
-          {stats.warnings.map((e, i) => <div key={i} className="note warn small" style={{ marginTop: 6 }}>{e}</div>)}
+          <div className="paint">
+            <div>
+              <div className="tiny muted">HULL PAINT</div>
+              <div className="swatches">{LIVERY_PRIMARIES.map((c) => <button key={c} className={`swatch ${livery.primary === c ? 'on' : ''}`} style={{ background: c }} title={c} onClick={() => setDraft({ ...draft, livery: { ...livery, primary: c } })} />)}</div>
+            </div>
+            <div>
+              <div className="tiny muted">MARKINGS</div>
+              <div className="swatches">{LIVERY_ACCENTS.map((c) => <button key={c} className={`swatch ${livery.accent === c ? 'on' : ''}`} style={{ background: c }} title={c} onClick={() => setDraft({ ...draft, livery: { ...livery, accent: c } })} />)}</div>
+            </div>
+            <div>
+              <div className="tiny muted">PATTERN</div>
+              <div className="row" style={{ gap: 3 }}>{PATTERNS.map((p) => <button key={p.id} className={`btn small ${livery.pattern === p.id ? 'primary' : ''}`} onClick={() => setDraft({ ...draft, livery: { ...livery, pattern: p.id } })}>{p.label}</button>)}</div>
+            </div>
+            <div>
+              <div className="tiny muted">TANK LAYOUT</div>
+              <div className="row" style={{ gap: 3 }}>
+                <button className={`btn small ${(draft.layout ?? 'inline') === 'inline' ? 'primary' : ''}`} title="Tanks stacked along the spine" onClick={() => setDraft({ ...draft, layout: 'inline' })}>In line</button>
+                <button className={`btn small ${draft.layout === 'radial' ? 'primary' : ''}`} title="Tanks clustered around a central core" onClick={() => setDraft({ ...draft, layout: 'radial' })}>Clustered</button>
+              </div>
+            </div>
+          </div>
         </Panel>
+
+        <Panel title="Design review" accent="science" right={fixable ? <button className="btn small primary" onClick={fixAll}>Fix all problems</button> : undefined}>
+          {issues.length === 0 && <div className="note good small">No problems found. This design is flightworthy and nothing obvious is being wasted.</div>}
+          {issues.length > 0 && errors.length === 0 && <div className="note good small" style={{ marginBottom: 6 }}>Flightworthy. The notes below are ways to make it better.</div>}
+          {issues.map((i) => <IssueCard key={i.id} issue={i} onFix={fix} />)}
+          <div className="tiny muted">Each suggestion is tried against the engineering model before it is offered. Use Undo to take one back.</div>
+        </Panel>
+
         <Panel title="Route analysis" accent="science">
           <div className="row">
             <select value={from} onChange={(e) => setFrom(e.target.value)}>{nodes.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}</select>
@@ -149,43 +358,65 @@ function Designer({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => v
             <select value={to} onChange={(e) => setTo(e.target.value)}>{nodes.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}</select>
           </div>
           <PlanView plan={plan} />
+          {missionIssues.length > 0 && <div style={{ marginTop: 8 }}>{missionIssues.map((i) => <IssueCard key={i.id} issue={i} onFix={fix} />)}</div>}
           <div className="tiny muted" style={{ marginTop: 6 }}>Refuelling is assumed wherever an existing settlement stocks this design's propellant (the Earth hub always does).</div>
         </Panel>
       </div>
-      <Panel title="Performance" accent="science">
-        <div className="kv small">
-          <span className="k">Dry mass</span><span className="v">{fmtTonnes(stats.dryMass)}</span>
-          <span className="k">Propellant capacity</span><span className="v">{fmtTonnes(stats.propCapacity)} {stats.propType ?? ''}</span>
-          <span className="k">Payload</span><span className="v">{fmtTonnes(stats.payload)}</span>
-          <span className="k">Crew / passengers</span><span className="v">{stats.crew} / {stats.crew > 2 ? stats.crew - 2 : 0}</span>
-          <span className="k">Wet mass (full)</span><span className="v">{fmtTonnes(wetFull)}</span>
-          <span className="k">Specific impulse</span><span className="v">{fmtNum(stats.isp)} s</span>
-          <span className="k">Exhaust velocity</span><span className="v">{stats.ve.toFixed(2)} km/s</span>
-          <span className="k">Δv empty</span><span className="v hl">{stats.dvEmpty.toFixed(2)} km/s</span>
-          <span className="k">Δv full load</span><span className="v hl">{stats.dvFull.toFixed(2)} km/s</span>
-          <span className="k">Thrust</span><span className="v">{fmtNum(stats.thrust)} kN</span>
-          <span className="k">Acceleration (full)</span><span className="v">{stats.accelFull < 0.01 ? `${(stats.accelFull * 1000).toFixed(2)} mm/s²` : `${stats.accelFull.toFixed(2)} m/s²`}</span>
-          <span className="k">TWR on the Moon / Mars</span><span className="v">{twr(0.1654).toFixed(2)} / {twr(0.3794).toFixed(2)}</span>
-          <span className="k">Low-thrust</span><span className="v">{stats.lowThrust ? 'yes (spirals, no landings)' : 'no'}</span>
-          <span className="k">Power generated / needed</span><span className="v" style={{ color: stats.powerReq > stats.powerGen + 1e-9 ? 'var(--c-bad)' : undefined }}>{stats.powerGen.toFixed(2)} / {stats.powerReq.toFixed(2)} MW</span>
-          <span className="k">Waste heat / radiators</span><span className="v" style={{ color: stats.heatGen > stats.radiatorCap + 1e-9 ? 'var(--c-bad)' : undefined }}>{stats.heatGen.toFixed(2)} / {stats.radiatorCap.toFixed(2)} MW</span>
-          <span className="k">Aeroshell capacity</span><span className="v">{stats.aeroCapacity > 0 ? fmtTonnes(stats.aeroCapacity) : 'none'}</span>
-          <span className="k">Crew endurance</span><span className="v">{Number.isFinite(stats.endurance) ? `${stats.endurance} days` : 'n/a'}</span>
-          <span className="k">Spin gravity</span><span className="v">{stats.spinGravity ? 'yes' : 'no'}</span>
-          <span className="k">Radiation shielding</span><span className="v">{fmtPct(stats.shielding, 0)}</span>
-          <span className="k">Reliability per mission</span><span className="v">{fmtPct(stats.reliability, 2)}</span>
-          <span className="k">Combat rating</span><span className="v">{stats.combatRating > 0 ? stats.combatRating.toFixed(1) : '—'}</span>
-          <span className="k">Unit cost</span><span className="v">{fmtMoney(stats.cost)}</span>
-          <span className="k">Cost incl. launch to LEO</span><span className="v">{fmtMoney(stats.cost + stats.dryMass * s.earth.launchPrice)}</span>
-          <span className="k">Build time</span><span className="v">{Math.round(stats.buildMonths)} months</span>
-          <span className="k">Maintenance</span><span className="v">{fmtMoney(stats.maintenancePerYear)}/yr</span>
-        </div>
-        <div className="hr" />
-        <div className="tiny muted" style={{ marginBottom: 4 }}>MATERIALS TO BUILD ONE</div>
-        <div className="small">{Object.entries(stats.goods).filter(([, v]) => v > 0.01).sort((a, b) => b[1] - a[1]).map(([g, v]) => `${g} ${fmtNum(v)} t`).join(' · ')}</div>
-        <div className="hr" />
-        <div className="tiny muted">Δv = vₑ · ln(m_wet / m_dry). Payload lowers Δv, and every tonne of propellant also has to be pushed. Engines, reactors and electronics all dump waste heat that radiators must reject.</div>
-      </Panel>
+
+      {/* ------------------------------------------------------------ numbers */}
+      <div className="col" style={{ gap: 12, minWidth: 0 }}>
+        <Panel title="Performance" accent="science">
+          <Gauge label="Delta-v, empty" text={`${stats.dvEmpty.toFixed(2)} km/s`} value={stats.dvEmpty} max={dvMax} color="var(--c-science)" />
+          <Gauge label="Delta-v, full load" text={`${stats.dvFull.toFixed(2)} km/s`} value={stats.dvFull} max={dvMax} color="#8a68cc" />
+          <Gauge label="Thrust to weight on the Moon" text={stats.lowThrust ? 'low thrust' : twr(0.1654).toFixed(2)} value={Math.min(3, twr(0.1654))} max={3} mark={1.15} color={twr(0.1654) >= 1.15 ? 'var(--c-good)' : 'var(--c-warn)'} />
+          <Gauge label="Thrust to weight on Mars" text={stats.lowThrust ? 'low thrust' : twr(0.3794).toFixed(2)} value={Math.min(3, twr(0.3794))} max={3} mark={1.15} color={twr(0.3794) >= 1.15 ? 'var(--c-good)' : 'var(--c-warn)'} />
+          <Gauge label="Power: generated / needed" text={`${stats.powerGen.toFixed(2)} / ${stats.powerReq.toFixed(2)} MW`} value={stats.powerGen} max={Math.max(stats.powerGen, stats.powerReq) * 1.1 || 1} mark={stats.powerReq} color="var(--c-energy)" bad={stats.powerReq > stats.powerGen + 1e-9} />
+          <Gauge label="Cooling: radiators / waste heat" text={`${stats.radiatorCap.toFixed(2)} / ${stats.heatGen.toFixed(2)} MW`} value={stats.radiatorCap} max={Math.max(stats.radiatorCap, stats.heatGen) * 1.1 || 1} mark={stats.heatGen} color="#6ee7ff" bad={stats.heatGen > stats.radiatorCap + 1e-9} />
+          <Gauge label="Reliability per mission" text={fmtPct(stats.reliability, 2)} value={Math.max(0, stats.reliability - 0.9)} max={0.1} color={stats.reliability >= 0.975 ? 'var(--c-good)' : 'var(--c-warn)'} />
+          <div className="tiny muted" style={{ margin: '8px 0 3px' }}>MASS, FULLY LOADED: {fmtTonnes(wetFull)}</div>
+          <div className="stack">{massParts.map((p) => <i key={p.label} style={{ width: `${(p.mass / Math.max(1e-9, wetFull)) * 100}%`, background: p.color }} title={`${p.label}: ${fmtTonnes(p.mass)}`} />)}</div>
+          <div className="legend">{massParts.map((p) => <span key={p.label} className="chip"><i style={{ background: p.color }} />{p.label} {fmtTonnes(p.mass)}</span>)}</div>
+        </Panel>
+        <Panel title="Where it can go" accent="science">
+          <div className="env">
+            {envelope.map((e) => (
+              <React.Fragment key={e.to}>
+                <span style={{ color: e.plan.feasible ? 'var(--c-good)' : 'var(--c-bad)' }}>{e.plan.feasible ? '✓' : '✕'}</span>
+                <span className={e.plan.feasible ? 'hl' : 'muted'} style={{ cursor: 'pointer' }} title={e.plan.feasible ? 'Show this trip in the route analysis' : e.plan.issues[0] ?? ''} onClick={() => { setFrom(e.from); setTo(e.to); }}>{e.label}</span>
+                <span className="muted">{e.plan.feasible ? fmtDays(e.plan.transitDays) : ''}</span>
+                <span>{e.plan.feasible ? (e.plan.payload > 0 ? fmtTonnes(e.plan.payload) : e.plan.passengers > 0 ? `${e.plan.passengers} pax` : '') : ''}</span>
+              </React.Fragment>
+            ))}
+          </div>
+          <div className="tiny muted" style={{ marginTop: 6 }}>One-way transit time and payload per trip, with the refuelling points that exist today. Click a line to see why.</div>
+        </Panel>
+        <Panel title="Numbers" accent="science">
+          <div className="kv small">
+            <span className="k">Dry mass</span><span className="v">{fmtTonnes(stats.dryMass)}</span>
+            <span className="k">Propellant</span><span className="v">{fmtTonnes(stats.propCapacity)} {stats.propType ?? ''}</span>
+            <span className="k">Payload</span><span className="v">{fmtTonnes(stats.payload)}</span>
+            <span className="k">Crew / passengers</span><span className="v">{stats.crew} / {stats.crew > 2 ? stats.crew - 2 : 0}</span>
+            <span className="k">Specific impulse</span><span className="v">{fmtNum(stats.isp)} s ({stats.ve.toFixed(2)} km/s)</span>
+            <span className="k">Thrust</span><span className="v">{fmtNum(stats.thrust)} kN</span>
+            <span className="k">Acceleration (full)</span><span className="v">{stats.accelFull < 0.01 ? `${(stats.accelFull * 1000).toFixed(2)} mm/s²` : `${stats.accelFull.toFixed(2)} m/s²`}</span>
+            <span className="k">Heat shield covers</span><span className="v">{stats.aeroCapacity > 0 ? fmtTonnes(stats.aeroCapacity) : 'none'}</span>
+            <span className="k">Landing gear</span><span className="v">{stats.landingGear ? 'yes' : 'no'}</span>
+            <span className="k">Crew endurance</span><span className="v">{Number.isFinite(stats.endurance) ? `${stats.endurance} days` : 'n/a'}</span>
+            <span className="k">Spin gravity</span><span className="v">{stats.spinGravity ? 'yes' : 'no'}</span>
+            <span className="k">Radiation shielding</span><span className="v">{fmtPct(stats.shielding, 0)}</span>
+            <span className="k">Combat rating</span><span className="v">{stats.combatRating > 0 ? stats.combatRating.toFixed(1) : '—'}</span>
+            <span className="k">Unit cost</span><span className="v">{fmtMoney(stats.cost)}</span>
+            <span className="k">Cost incl. launch to LEO</span><span className="v">{fmtMoney(stats.cost + stats.dryMass * s.earth.launchPrice)}</span>
+            <span className="k">Build time</span><span className="v">{Math.round(stats.buildMonths)} months</span>
+            <span className="k">Maintenance</span><span className="v">{fmtMoney(stats.maintenancePerYear)}/yr</span>
+          </div>
+          <div className="hr" />
+          <div className="tiny muted" style={{ marginBottom: 4 }}>MATERIALS TO BUILD ONE</div>
+          <div className="small">{Object.entries(stats.goods).filter(([, v]) => v > 0.01).sort((a, b) => b[1] - a[1]).map(([g, v]) => `${g} ${fmtNum(v)} t`).join(' · ')}</div>
+          <div className="hr" />
+          <div className="tiny muted">Δv = vₑ · ln(m_wet / m_dry). Payload lowers Δv, and every tonne of propellant also has to be pushed. Engines, reactors and electronics all dump waste heat that radiators must reject.</div>
+        </Panel>
+      </div>
     </div>
   );
 }
@@ -209,6 +440,11 @@ function componentSummary(id: string): string {
   if (c.defense) p.push(`defense ${c.defense}`);
   if (c.sensor) p.push(`sensor ${c.sensor}`);
   if (c.shielding) p.push(`${Math.round(c.shielding * 100)}% shield`);
+  if (c.aeroshell) p.push(`shields ${fmtNum(c.aeroCapacity ?? 300)} t`);
+  if (c.landingGear) p.push('landing gear');
+  if (c.enduranceMult) p.push(`+${Math.round((c.enduranceMult - 1) * 100)}% endurance`);
+  if (c.failureMult) p.push(`−${Math.round((1 - c.failureMult) * 100)}% failures`);
+  if (c.transferSpeed && c.transferSpeed < 1) p.push(`${Math.round((1 / c.transferSpeed - 1) * 100)}% faster loading`);
   return p.join(' · ');
 }
 
@@ -226,7 +462,7 @@ function Designs({ onEdit }: { onEdit: (d: Draft) => void }) {
             const st = designStats(s, d);
             return (
               <tr key={d.id} style={{ opacity: d.obsolete ? 0.45 : 1 }}>
-                <td><PixelCanvas source={shipSprite(d)} scale={1} /></td>
+                <td style={{ width: 150 }}><ShipThumb design={d} width={140} height={58} /></td>
                 <td className="hl">{d.name}{st.techMissing.length > 0 && <span className="tag c-warn" style={{ marginLeft: 6 }}>tech missing</span>}{st.errors.length > 0 && <span className="tag c-bad" style={{ marginLeft: 6 }}>invalid</span>}</td>
                 <td className="muted">{d.owner === 'public' ? 'Public (design bureaus)' : actorName(s, d.owner)}</td>
                 <td>{st.role}</td>
@@ -237,7 +473,7 @@ function Designs({ onEdit }: { onEdit: (d: Draft) => void }) {
                 <td className="n">{inService(d.id) || ''}</td>
                 <td className="small muted">{formatDate(d.created)}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
-                  <button className="btn small" onClick={() => onEdit({ name: `${d.name} Mk II`, structure: d.structure, components: { ...d.components } })}>Derive</button>
+                  <button className="btn small" onClick={() => onEdit({ name: `${d.name} Mk II`, structure: d.structure, components: { ...d.components }, livery: d.livery, layout: d.layout })}>Derive</button>
                   {d.owner === 'une' && !d.obsolete && <button className="btn small danger" onClick={() => run({ type: 'retireDesign', designId: d.id })}>Retire</button>}
                 </td>
               </tr>

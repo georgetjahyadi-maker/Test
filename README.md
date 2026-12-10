@@ -22,8 +22,9 @@ npm install
 npm run dev        # development server at http://localhost:5173
 npm run build      # typecheck and production build into dist/
 npm run preview    # serve the production build
-npm test           # Vitest: determinism, invariants, physics, ship templates, worlds,
-                   # colonies, robotic outposts, geopolitics and save migration
+npm test           # Vitest: determinism, invariants, physics, ship templates, ship
+                   # models, the design advisor, worlds, colonies, robotic outposts,
+                   # geopolitics and save migration
 npm run headless -- --years=150 --seed=helios --every=10 --verbose
 ```
 
@@ -39,6 +40,9 @@ runtime and the save size.
 - Drag to pan and scroll to zoom on the map. Double-click a planet for its local system.
 - Select a world and choose **View surface** to open its globe. Drag to turn it, scroll to
   zoom, and click the ground to survey that point for a colony.
+- In **Engineering → Ship designer**, drag the ship to turn it, scroll to zoom, and click
+  a part to select it. The buttons above the ship give fixed views and switch the engines
+  on. Click a fix in the design review to apply it.
 - On **Member States**, click a country on the world map to select it. The buttons above
   the map change what the colours show.
 - The game autosaves every in-game year. **Game / Saves** holds save slots, export and
@@ -48,19 +52,34 @@ runtime and the save size.
 
 - **Orbital mechanics.** Kepler orbits for the planets and major moons, a patched-conic
   delta-v graph with launch windows, aerocapture and light delay.
-- **Ship design.** 57 components across propulsion, tanks, power, thermal, habitation,
-  shielding, cargo, navigation, communication, docking, aero and weapons. Every design is
-  checked against the rocket equation, thrust-to-weight on each surface, power and waste
-  heat, crew endurance and reliability. Routes are planned leg by leg with refuelling
-  points, and ships are drawn procedurally from their components.
+- **Ship design.** 80 components across propulsion, tanks, power, thermal, habitation,
+  shielding, cargo, navigation, communication, docking, aero, weapons and sensors. Every
+  design is checked against the rocket equation, thrust-to-weight on each surface, power
+  and waste heat, crew endurance and reliability. Routes are planned leg by leg with
+  refuelling points.
+- **Ships in 2.5D.** Each design is built into a lit 3D model from its own parts list:
+  engine bells, aerospikes and ion grids, tank stacks or clusters, container racks, spin
+  rings, gardens, radiator and solar wings, heat shields, landing legs, turrets and sails.
+  Change a component and the ship changes with it. In the designer you can turn the ship,
+  zoom, switch the engines on, and click any part to select it. Hull paint, markings and
+  tank layout are yours to choose and are saved with the design.
+- **A designer that explains itself.** A status strip shows which basic systems are in
+  order. The design review lists what is wrong, why it matters and one-click fixes, each
+  tried against the engineering model before it is offered ("Short of power by 2 MW: add
+  4 solar wings and a radiator panel"). "Fix all problems" turns any pile of parts into a
+  flightworthy ship, and Undo takes a change back. The route analysis does the same for a
+  trip: more tanks, a heat shield to aerobrake, a different drive or less cargo. A "where
+  it can go" table shows reach from lunar orbit to Saturn at a glance.
 - **Industry and logistics.** 32 goods and 64 facility types, with mining from finite
   deposits, recipes, maintenance, power, labour and construction that waits for its
   materials. Routes carry freight and passengers under launch capacity, spaceport and
   propellant limits. Transfer hubs forward goods and travellers to surface bases, and
   regional markets price goods between import parity and export netback.
 - **Worlds.** Every body has a globe you can turn: a lit sphere with relief, craters,
-  maria, canyons, ice caps, cloud decks and night-side city lights, generated from the
-  same terrain model the simulation uses. Named features are labelled and every site and
+  maria, canyons, ice caps and cloud decks, generated from the same terrain model the
+  simulation uses. Earth's night side shows city lights where people live: dense across
+  Europe, India, eastern China and the eastern United States, a thread along the Nile and
+  the Trans-Siberian, and dark over the Sahara, Siberia, Tibet and the Amazon. Named features are labelled and every site and
   settlement stands on the surface as a marker.
 - **Colonies anywhere.** Besides the 8 new charted sites on the Moon and Mars, you can
   click any point on a solid world to survey it. The terrain under the point decides its
@@ -111,15 +130,17 @@ src/sim       Pure TypeScript simulation: no DOM, no rendering, runs in Node or 
   core        RNG streams, calendar, breakdowns (explanations), formatting
   content     Data: goods, facilities, components, templates, techs, laws, events, actors,
               planetary terrain and the world map
-  physics     Orbits, delta-v graph, ship engineering, collector physics
+  physics     Orbits, delta-v graph, ship engineering, the design advisor, collector
+              physics
   systems     Settlements, logistics, markets, politics, geopolitics, legislature, research,
               security, Dyson swarm, events, milestones, statistics
   ai          Planner, actions and the actors (nations, corporations, colonial
               governments, the UNE Secretariat)
 src/worker    The simulation worker: time control and state snapshots
 src/client    Worker client and IndexedDB save storage (gzip)
-src/render    Canvas 2D pixel rendering: solar map, surface globes, world map, planets,
-              ships, colonies
+src/render    Canvas 2D rendering: solar map, surface globes, world map, planets and
+              colonies, plus a small software 3D renderer for ships (mesh builder,
+              z-buffered rasteriser, per-pixel lighting, part picking)
 src/ui        React panels
 tests         Vitest suites
 tools         Headless campaign runner
