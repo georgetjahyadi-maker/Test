@@ -84,7 +84,7 @@ function Header({ st }: { st: Settlement }) {
         </div>
         {gov && (
           <div className="row small" style={{ gap: 8 }}>
-            <Avatar id={gov.id} size={32} />
+            <Avatar id={gov.id} size={40} />
             <div><div>{gov.name}</div><div className="tiny muted">{st.automated ? 'Operations director, on Earth' : 'Governor'} · {gov.background}</div></div>
           </div>
         )}

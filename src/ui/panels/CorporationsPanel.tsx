@@ -49,8 +49,8 @@ export function CorporationsPanel() {
         <div className="grid g3" style={{ marginTop: 12 }}>
           <Panel title={sel.name} accent="industry">
             <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-              {s.characters[sel.ceoId] && <Avatar id={sel.ceoId} size={48} />}
-              <div className="col" style={{ gap: 2 }}>
+              {s.characters[sel.ceoId] && <Avatar id={sel.ceoId} size={72} />}
+              <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
                 <div className="hl">{s.characters[sel.ceoId]?.name}</div>
                 <div className="tiny muted">Chief executive · {s.characters[sel.ceoId]?.background}</div>
                 <div className="tiny muted">Founded {formatDate(sel.founded)}</div>

@@ -26,8 +26,8 @@ export function UNEPanel() {
         <div className="grid g2">
           <Panel title="Executive" accent="politics">
             <div className="row" style={{ alignItems: 'flex-start', gap: 12 }}>
-              {sg && <Avatar id={sg.id} size={64} />}
-              <div className="col" style={{ gap: 2 }}>
+              {sg && <Avatar id={sg.id} size={96} />}
+              <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
                 <div className="hl" style={{ fontSize: 15 }}>{sg?.name ?? '—'}</div>
                 <div className="muted small">Secretary-General · {sg?.background}</div>
                 <div className="small">{FACTION[sg?.factionId ?? '']?.name ?? ''}</div>
@@ -43,7 +43,7 @@ export function UNEPanel() {
                 if (!c) return null;
                 return (
                   <div key={id} className="col" style={{ alignItems: 'center', width: 80, gap: 2 }} title={`${c.name} — ${c.background}`}>
-                    <Avatar id={c.id} size={40} />
+                    <Avatar id={c.id} size={56} />
                     <div className="tiny" style={{ textAlign: 'center' }}>{c.name.split(' ').slice(-1)[0]}</div>
                     <div className="tiny muted">{FACTION[c.factionId ?? '']?.short}</div>
                   </div>
