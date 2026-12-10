@@ -8,7 +8,7 @@ import { SITE } from '../content/sites';
 import { clamp } from '../core/util';
 import { rand, chance } from '../core/rng';
 import { mods } from './modifiers';
-import { popOf, regionOf, siteOf, credit, debit, addAlert, addHistory, isGoverned, known } from './helpers';
+import { popOf, regionOf, siteOf, credit, debit, addAlert, addHistory, isGoverned, known, roboticSkill, roboticUpkeep } from './helpers';
 import { addFacility, BAND_COUNT } from './factory';
 import { lightDelaySeconds } from '../physics/orbits';
 import { BD, setExplain } from '../core/breakdown';
@@ -175,6 +175,9 @@ function updateSettlement(s: GameState, st: Settlement): void {
   for (let i = 3; i <= 12; i++) working += b[i];
   for (let i = 13; i < BAND_COUNT; i++) elders += b[i];
   const workforce = working * 0.8 + elders * 0.05;
+  // An unstaffed outpost: machines stand in for every worker, as well as the technology allows
+  const robotic = st.automated === true && pop < 1;
+  const robo = robotic ? roboticSkill(s) : 0;
   const autoMax = Math.max(1, Math.min(6, m.automationMax ?? 1));
   const hubFactor = clamp(0.35 + (hubs * 3000) / Math.max(300, jobsRaw), 0, 1);
   const automation = Math.min(autoMax, 1 + (autoMax - 1) * hubFactor);
@@ -184,16 +187,17 @@ function updateSettlement(s: GameState, st: Settlement): void {
   const skilledJobs = skilledRaw * jobFactor;
   // Services, construction, administration, education and health employ much of the population
   const serviceJobs = workforce * 0.75;
-  const laborRatio = jobs > 0 ? Math.min(1, workforce / jobs) : 1;
+  const laborRatio = robotic ? robo : jobs > 0 ? Math.min(1, workforce / jobs) : 1;
   // A short-handed base staffs life support, power, farms and its port before anything else
   const vitalJobs = vitalJobsRaw * jobFactor;
   const vitalLabor = vitalJobs > 0 ? Math.min(1, workforce / vitalJobs) : 1;
   const otherLabor = jobs - vitalJobs > 0 ? clamp((workforce - vitalJobs) / (jobs - vitalJobs), 0, 1) : 1;
-  const laborFor = (f: FacilityGroup) => (LABOR_FIRST.has(FACILITY[f.type]?.category) || LIFE_PLANTS.has(f.type) ? vitalLabor : otherLabor);
+  const laborFor = (f: FacilityGroup) => (robotic ? robo : LABOR_FIRST.has(FACILITY[f.type]?.category) || LIFE_PLANTS.has(f.type) ? vitalLabor : otherLabor);
   const skilledWorkers = workforce * st.pop.educated;
-  const skillRatio = skilledJobs > 0 ? Math.min(1, skilledWorkers / skilledJobs) : 1;
+  const skillRatio = robotic ? 1 : skilledJobs > 0 ? Math.min(1, skilledWorkers / skilledJobs) : 1;
   st.jobs = jobs;
   st.workforce = workforce;
+  st.flags.roboticSkill = robotic ? robo : 0;
   st.employed = Math.min(workforce, jobs + serviceJobs);
   st.pop.unemployment = workforce > 0 ? Math.max(0, (workforce - jobs - serviceJobs) / workforce) : 0;
   const wage = wageFor(st);
@@ -413,7 +417,7 @@ function updateSettlement(s: GameState, st: Settlement): void {
 
   // ---------------------------------------------------------------- Maintenance (critical)
   // Spare parts go to life support, power, farms and habitats before anything else
-  const mm = 1 + (m.maintenance ?? 0);
+  const mm = (1 + (m.maintenance ?? 0)) * (robotic ? roboticUpkeep(s) : 1);
   const critical = (f: FacilityGroup) => CRITICAL_UPKEEP.has(FACILITY[f.type]?.category) || LIFE_PLANTS.has(f.type);
   const maintain = (f: FacilityGroup) => {
     const def = FACILITY[f.type];
@@ -725,6 +729,12 @@ function updatePopulation(s: GameState, st: Settlement, c: PopCtx): void {
   const pop = b.reduce((a, v) => a + v, 0);
   if (pop <= 0.5) {
     for (let i = 0; i < BAND_COUNT; i++) b[i] = 0;
+    if (st.automated) {
+      // Nobody is meant to live at a robotic outpost
+      st.flags.migrationDemand = 0;
+      p.unemployment = 0;
+      return;
+    }
     // An emptied base with working habitats and life support asks for a new crew
     const habitable = c.housing > 0 && st.lifeSupport.capacity > 0 && st.energy.gen >= 1;
     st.flags.migrationDemand = habitable ? Math.min(c.housing, Math.max(8, c.jobs * 0.5)) * 0.25 : 0;

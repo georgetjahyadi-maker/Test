@@ -73,19 +73,36 @@ export function SecurityPanel() {
           })}
           <div className="tiny muted">Earlier missions have better odds: a small push years ahead moves the arrival point by thousands of kilometres. If a deflection fails, another mission can be sent while time remains.</div>
         </Panel>
-        <Panel title="Wars & tension" accent="security">
+        <Panel title="Wars & tension" accent="security" right={<button className="btn small" onClick={() => nav.go('nations')}>World map</button>}>
           {sec.wars.length === 0 && <div className="small muted">No active interstate wars.</div>}
           {sec.wars.map((w) => (
-            <div key={w.id} style={{ marginBottom: 8 }}>
+            <div key={w.id} style={{ marginBottom: 8, cursor: 'pointer' }} onClick={() => nav.go('nations', w.a)}>
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <span className="hl">{s.nations[w.a]?.name} vs {s.nations[w.b]?.name}</span>
+                <span className="hl">{w.name ?? `${s.nations[w.a]?.name} vs ${s.nations[w.b]?.name}`}</span>
                 <span className="tiny muted">since {formatDate(w.startDay)}</span>
               </div>
+              <div className="tiny muted" style={{ margin: '2px 0' }}>{fmtNum(w.casualties ?? 0)} dead · peace talks {fmtPct(w.talks ?? 0, 0)}{w.peacekeepers ? ' · peacekeepers deployed' : ''}{w.sanctuary ? ' · orbit is a sanctuary' : ''}</div>
               <Bar value={w.intensity} color="var(--c-security)" title="intensity" />
             </div>
           ))}
+          {(sec.disputes ?? []).length > 0 && (
+            <>
+              <div className="tiny muted" style={{ margin: '6px 0 4px' }}>DISPUTES</div>
+              {[...(sec.disputes ?? [])].sort((a, b) => b.heat - a.heat).map((d) => (
+                <div key={d.id} className="row small" style={{ justifyContent: 'space-between', cursor: 'pointer' }} onClick={() => nav.go('nations', d.a)}>
+                  <span>{s.nations[d.a]?.short} – {s.nations[d.b]?.short}</span>
+                  <span style={{ color: d.heat >= 0.72 ? 'var(--c-bad)' : 'var(--c-warn)' }}>{d.heat >= 0.72 ? 'crisis' : 'dispute'} {fmtPct(d.heat, 0)}</span>
+                </div>
+              ))}
+            </>
+          )}
           <div className="hr" />
-          <div className="small">Tension rises with national grievances, weak UNE legitimacy, climate stress and resource scrambles. Above 72% wars become possible. An arms-control regime reduces the risk of nuclear escalation.</div>
+          <div className="kv small">
+            <span className="k">Risk of nuclear exchange</span><span className="v" style={{ color: (sec.nuclearRisk ?? 0) > 0.35 ? 'var(--c-bad)' : undefined }}>{fmtPct(sec.nuclearRisk ?? 0, 0)}</span>
+            <span className="k">Earth launch capacity lost to war</span><span className="v" style={{ color: (sec.launchDisruption ?? 0) > 0.1 ? 'var(--c-bad)' : undefined }}>{fmtPct(sec.launchDisruption ?? 0, 0)}</span>
+          </div>
+          <div className="hr" />
+          <div className="small">Disputes begin between states whose relations have soured. Left alone they become crises and then wars, which close spaceports, cut assessments and can spill into orbit. Mediate from the Member States screen. An arms-control regime reduces the risk of nuclear escalation.</div>
           <div className="hr" />
           <div className="tiny muted" style={{ marginBottom: 4 }}>WORST BILATERAL RELATIONS</div>
           {(() => {

@@ -1,4 +1,5 @@
 // Main-thread client: talks to the simulation worker and exposes a React store.
+import { registerCustomSites } from '../sim/content/sites';
 import { useSyncExternalStore } from 'react';
 import type { GameState, CommandResult, StatsArchive, HistoryEntry, Command } from '../sim/index';
 
@@ -42,6 +43,8 @@ class SimClient {
   private onMessage(m: any) {
     switch (m.type) {
       case 'snapshot':
+        // Panels run sim code on this thread, so sites the player surveyed must be known here too
+        registerCustomSites(m.state?.customSites);
         this.set({ s: m.state, running: m.running });
         break;
       case 'paused':

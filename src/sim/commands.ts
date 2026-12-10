@@ -10,7 +10,9 @@ import { proposeBill, lobby, pledge, withdrawBill } from './systems/legislature'
 import { resolveEvent } from './systems/events';
 import { launchDeflection } from './systems/security';
 import { licenseTech } from './systems/research';
-import { foundSettlement, grantStatus } from './systems/colonies';
+import { foundSettlement, foundSettlementAt, crewSettlement, grantStatus } from './systems/colonies';
+import { registerCustomSites } from './content/sites';
+import { diplomacyCommand, type DiplomacyCommand } from './systems/geopolitics';
 import { declareEmergency, endEmergency } from './systems/politics';
 import { startGrandProject } from './systems/projects';
 import { invest, orderShips } from './ai/actions';
@@ -30,7 +32,10 @@ export type Command =
   | { type: 'build'; settlementId: string; facility: string; count: number }
   | { type: 'cancelConstruction'; settlementId: string; projectId: string }
   | { type: 'toggleFacility'; settlementId: string; groupId: string; enabled: boolean }
-  | { type: 'foundSettlement'; siteId: string; name?: string }
+  | { type: 'foundSettlement'; siteId: string; name?: string; automated?: boolean }
+  | { type: 'foundSettlementAt'; body: string; lat: number; lon: number; name?: string; automated?: boolean }
+  | { type: 'crewSettlement'; settlementId: string }
+  | DiplomacyCommand
   | { type: 'grantStatus'; settlementId: string; status: Settlement['status'] }
   | { type: 'renameSettlement'; settlementId: string; name: string }
   | { type: 'setFamilies'; settlementId: string; allowed: boolean }
@@ -57,6 +62,7 @@ export type Command =
 
 export function applyCommand(s: GameState, cmd: Command): CommandResult {
   if (s.gameOver && cmd.type !== 'setAutoPause') return { ok: false, error: 'The campaign has ended.' };
+  registerCustomSites(s.customSites);
   switch (cmd.type) {
     case 'setFunding': {
       const inst = s.une.institutions[cmd.institution];
@@ -104,7 +110,11 @@ export function applyCommand(s: GameState, cmd: Command): CommandResult {
       return { ok: true };
     }
     case 'foundSettlement':
-      return foundSettlement(s, cmd.siteId, 'une', cmd.name?.trim() || undefined);
+      return foundSettlement(s, cmd.siteId, 'une', cmd.name?.trim().slice(0, 40) || undefined, cmd.automated === true);
+    case 'foundSettlementAt':
+      return foundSettlementAt(s, cmd.body, cmd.lat, cmd.lon, 'une', cmd.name?.trim().slice(0, 40) || undefined, cmd.automated === true);
+    case 'crewSettlement':
+      return crewSettlement(s, cmd.settlementId, 'une');
     case 'grantStatus':
       return grantStatus(s, cmd.settlementId, cmd.status);
     case 'renameSettlement': {
@@ -251,6 +261,7 @@ export function applyCommand(s: GameState, cmd: Command): CommandResult {
       return { ok: true };
     }
     default:
+      if (cmd.type.startsWith('diplo:')) return diplomacyCommand(s, cmd as DiplomacyCommand);
       return { ok: false, error: 'Unknown command.' };
   }
 }

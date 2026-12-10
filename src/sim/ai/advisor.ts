@@ -3,7 +3,7 @@
 import type { GameState } from '../types';
 import { TECHS, TECH, techCost } from '../content/techs';
 import { LAW } from '../content/laws';
-import { SITE } from '../content/sites';
+import { SITE, SITES } from '../content/sites';
 import { INSTITUTION } from '../content/actors';
 import { popOf, settlementList, regionOf, isGoverned, isIndependent, offworldPopulation, STATUS_ORDER, known } from '../systems/helpers';
 import { annualRevenue } from '../systems/politics';
@@ -12,7 +12,7 @@ import { availableTechs } from '../systems/research';
 import { lawAvailable, proposeBill, projectVote, lobby, pledge } from '../systems/legislature';
 import { suggestFacilities, totalCost, aiFrontierOpen } from './planner';
 import { invest, ensureSupply } from './actions';
-import { foundingPlan, foundSettlement, grantStatus, statusRequirements } from '../systems/colonies';
+import { foundingPlan, foundSettlement, grantStatus, statusRequirements, roboticsAvailable } from '../systems/colonies';
 import { currentEra } from '../systems/milestones';
 import { civilFromDay } from '../core/time';
 import { GRAND_PROJECT } from '../content/misc';
@@ -238,7 +238,7 @@ export function collectorAdvisor(s: GameState): void {
 }
 
 const EXPANSION_ORDER = [
-  'luna_tranquillitatis', 'eml1', 'luna_procellarum', 'nea_ryugu', 'mars_orbit', 'mars_arcadia', 'phobos', 'eml5', 'luna_daedalus', 'mars_jezero', 'ceres', 'nea_amun', 'mercury_prokofiev', 'mercury_caloris', 'vesta', 'psyche', 'venus_clouds', 'callisto', 'titan', 'mercury_orbit', 'ceres_orbit', 'saturn_orbit', 'uranus_orbit', 'ganymede', 'mars_hellas', 'mars_nili', 'triton', 'pluto',
+  'luna_tranquillitatis', 'eml1', 'luna_procellarum', 'nea_ryugu', 'mars_orbit', 'mars_arcadia', 'phobos', 'eml5', 'luna_daedalus', 'mars_jezero', 'ceres', 'nea_amun', 'mercury_prokofiev', 'mercury_caloris', 'vesta', 'psyche', 'venus_clouds', 'callisto', 'titan', 'mercury_orbit', 'ceres_orbit', 'saturn_orbit', 'uranus_orbit', 'ganymede', 'mars_hellas', 'mars_nili', 'luna_peary', 'mars_utopia', 'luna_imbrium', 'mars_valles', 'mars_korolev', 'triton', 'pluto',
 ];
 
 export function expansionAdvisor(s: GameState): void {
@@ -264,6 +264,18 @@ export function expansionAdvisor(s: GameState): void {
     if (!plan.ok) continue;
     if (plan.cost + plan.transport > s.une.treasury * 0.4) continue;
     foundSettlement(s, site, 'une');
+    s.events.flags.lastUneFounding = s.day;
+    return;
+  }
+  // Where no crew can live, machines go alone
+  if (!roboticsAvailable(s, 'une')) return;
+  if (settlementList(s).filter((st) => st.automated && st.founder === 'une').length >= 3) return;
+  for (const site of SITES) {
+    if (site.custom || taken.has(site.id) || !site.features.includes('machinesOnly')) continue;
+    if (!aiFrontierOpen(s, site.id)) continue;
+    const plan = foundingPlan(s, site.id, 'une', true);
+    if (!plan.ok || plan.cost + plan.transport > s.une.treasury * 0.25) continue;
+    foundSettlement(s, site.id, 'une', undefined, true);
     s.events.flags.lastUneFounding = s.day;
     return;
   }

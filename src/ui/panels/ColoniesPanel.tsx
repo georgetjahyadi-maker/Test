@@ -7,9 +7,10 @@ import { SITE, SITES } from '../../sim/content/sites';
 import { BODY } from '../../sim/content/bodies';
 import { fmtNum, fmtPct, fmtMoney, fmtDays, fmtTonnes } from '../../sim/core/format';
 import { formatDate } from '../../sim/core/time';
-import { settlementList, popOf, STATUS_LABEL, STATUS_ORDER, tierOf, actorName, usable } from '../../sim/systems/helpers';
+import { settlementList, popOf, STATUS_LABEL, STATUS_ORDER, tierOf, actorName, usable, roboticSkill, roboticUpkeep } from '../../sim/systems/helpers';
 import { canBuild, totalCost, suggestFacilities, estimateROI } from '../../sim/ai/planner';
-import { foundingPlan, statusRequirements } from '../../sim/systems/colonies';
+import { foundingPlan, statusRequirements, crewPlan, roboticsAvailable, ROBOTIC_TECH } from '../../sim/systems/colonies';
+import { TECH } from '../../sim/content/techs';
 import { cultureName } from '../../sim/systems/politics';
 import { colonyScene } from '../../render/colonies';
 import { STATUS_COLOR } from '../../render/palette';
@@ -28,7 +29,7 @@ export function ColoniesPanel() {
   const [tab, setTab] = useState<Tab>('overview');
   return (
     <div className="page" style={{ maxWidth: 'none' }}>
-      <PageTitle title="Colonies" sub={`${sts.length} settlements · ${fmtNum(sts.reduce((a, st) => a + popOf(st), 0))} people`} right={<button className="btn primary" onClick={() => setFounding(!founding)}>{founding ? 'Close site survey' : 'Found a settlement…'}</button>} />
+      <PageTitle title="Colonies" sub={`${sts.length} settlements${sts.some((st) => st.automated) ? ` (${sts.filter((st) => st.automated).length} robotic)` : ''} · ${fmtNum(sts.reduce((a, st) => a + popOf(st), 0))} people`} right={<button className="btn primary" onClick={() => setFounding(!founding)}>{founding ? 'Close site survey' : 'Found a settlement…'}</button>} />
       {founding && <FoundPanel onDone={(id) => { setFounding(false); if (id) nav.select('colonies', id); }} />}
       <div className="split">
         <div className="list">
@@ -36,11 +37,11 @@ export function ColoniesPanel() {
             <div key={st.id} className={`it ${st.id === sel?.id ? 'on' : ''}`} onClick={() => nav.select('colonies', st.id)}>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <span className="hl">{st.name}</span>
-                <span className="small">{fmtNum(popOf(st))}</span>
+                <span className="small">{st.automated ? <span style={{ color: '#6ee7ff' }}>robotic</span> : fmtNum(popOf(st))}</span>
               </div>
               <div className="row tiny muted" style={{ justifyContent: 'space-between' }}>
                 <span><i style={{ display: 'inline-block', width: 7, height: 7, background: STATUS_COLOR[st.status], marginRight: 4 }} />{SITE[st.siteId].name}</span>
-                <span>{(st.lifeSupport.reserveDays.oxygen ?? 999) < 60 ? <span className="bad">O₂ low</span> : st.construction.length ? `${st.construction.length} building` : st.kind}</span>
+                <span>{!st.automated && (st.lifeSupport.reserveDays.oxygen ?? 999) < 60 ? <span className="bad">O₂ low</span> : st.construction.length ? `${st.construction.length} building` : st.kind}</span>
               </div>
             </div>
           ))}
@@ -67,6 +68,7 @@ function Header({ st }: { st: Settlement }) {
   const site = SITE[st.siteId];
   const scene = useMemo(() => colonyScene(st, 320, 120), [st.id, st.facilities.length, st.construction.length, Math.round(Math.log2(popOf(st) + 1)), st.facilities.reduce((a, f) => a + Math.round(Math.log2(f.count + 1)), 0)]);
   const gov = s.characters[st.governorId ?? ''];
+  const nav = useNav();
   return (
     <div className="panel" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,640px) 1fr', gap: 0 }}>
       <PixelCanvas source={scene} scale={2} style={{ width: '100%', maxWidth: 640, display: 'block' }} />
@@ -74,14 +76,16 @@ function Header({ st }: { st: Settlement }) {
         <div className="row"><h2 style={{ margin: 0, fontSize: 18, color: '#fff', letterSpacing: '0.04em' }}>{st.name}</h2></div>
         <div className="muted small">{site.name} · {BODY[site.body].name} · founded {formatDate(st.founded)} by {actorName(s, st.founder)}</div>
         <div className="row" style={{ margin: '6px 0' }}>
-          <span className="tag" style={{ borderColor: STATUS_COLOR[st.status], color: STATUS_COLOR[st.status] }}>{STATUS_LABEL[st.status]}</span>
-          <span className="tag">{tierOf(popOf(st))}</span>
+          {st.automated && <span className="tag" style={{ borderColor: '#6ee7ff', color: '#6ee7ff' }}>Robotic outpost</span>}
+          {!st.automated && <span className="tag" style={{ borderColor: STATUS_COLOR[st.status], color: STATUS_COLOR[st.status] }}>{STATUS_LABEL[st.status]}</span>}
+          {!st.automated && <span className="tag">{tierOf(popOf(st))}</span>}
           <span className="tag c-industry">{st.kind}</span>
+          {site.lat !== undefined && <button className="btn small ghost" onClick={() => nav.go('map', `globe:${site.body}:${site.id}`)}>Show on globe</button>}
         </div>
         {gov && (
           <div className="row small" style={{ gap: 8 }}>
             <Avatar id={gov.id} size={32} />
-            <div><div>{gov.name}</div><div className="tiny muted">Governor · {gov.background}</div></div>
+            <div><div>{gov.name}</div><div className="tiny muted">{st.automated ? 'Operations director, on Earth' : 'Governor'} · {gov.background}</div></div>
           </div>
         )}
         <div className="tiny muted" style={{ marginTop: 6 }}>{site.description}</div>
@@ -98,7 +102,8 @@ function Overview({ st }: { st: Settlement }) {
   const site = SITE[st.siteId];
   return (
     <div className="grid g2">
-      <Panel title="Vital signs" accent="population">
+      {st.automated ? <RoboticCard st={st} /> : null}
+      <Panel title="Vital signs" accent="population" style={st.automated ? { display: 'none' } : undefined}>
         <div className="stats">
           <Stat label="Population" value={fmtNum(pop)} sub={`housing ${fmtNum(st.housing)}`} />
           <Stat label="Wellbeing" value={fmtPct(st.pop.wellbeing, 0)} explain={`set:${st.id}:wellbeing`} />
@@ -372,32 +377,78 @@ function Resources({ st }: { st: Settlement }) {
   );
 }
 
+function RoboticCard({ st }: { st: Settlement }) {
+  const s = useGame()!;
+  const plan = crewPlan(s, st, 'une');
+  const skill = roboticSkill(s), upkeep = roboticUpkeep(s);
+  return (
+    <Panel title="Robotic outpost" accent="industry">
+      <div className="small muted" style={{ marginBottom: 8 }}>Nobody lives here. Machines run every facility, directed from Earth across the light delay. The outpost needs no air, food or housing, only power and spare parts.</div>
+      <div className="stats">
+        <Stat label="Machine efficiency" value={fmtPct(skill, 0)} sub="of a skilled human crew" />
+        <Stat label="Spare parts" value={`× ${upkeep.toFixed(1)}`} sub="maintenance against a crewed base" />
+        <Stat label="Power" value={`${st.energy.gen.toFixed(1)} MW`} sub={`demand ${st.energy.demand.toFixed(1)} MW`} explain={`set:${st.id}:energy`} color={st.energy.ratio < 0.95 ? 'var(--c-bad)' : undefined} />
+        <Stat label="Industrial closure" value={fmtPct(st.closure, 0)} sub="share of needs made locally" />
+      </div>
+      <div className="tiny muted" style={{ margin: '6px 0' }}>Better robotics research raises efficiency and cuts the parts bill.</div>
+      <div className="hr" />
+      <div className="hl small">Send a crew</div>
+      {plan.ok ? (
+        <>
+          <div className="small muted" style={{ margin: '4px 0' }}>
+            Land {plan.crew} people with {plan.facilities.map((f) => `${f.count > 1 ? f.count + ' × ' : ''}${FACILITY[f.type]?.name ?? f.type}`).join(', ')}. The outpost becomes an ordinary settlement that can grow.
+          </div>
+          <button className="btn primary" onClick={async () => {
+            const r = await run({ type: 'crewSettlement', settlementId: st.id });
+            if (r.ok) toast(`A crew has landed at ${st.name}`, 'ok');
+          }}>Send a crew ({fmtMoney(plan.cost)})</button>
+        </>
+      ) : (
+        <div className="small warn" style={{ marginTop: 4 }}>{plan.error}</div>
+      )}
+    </Panel>
+  );
+}
+
 function FoundPanel({ onDone }: { onDone: (id?: string) => void }) {
   const s = useGame()!;
+  const nav = useNav();
   const [names, setNames] = useState<Record<string, string>>({});
   const taken = new Set(settlementList(s).map((st) => st.siteId));
   const sites = SITES.filter((x) => !taken.has(x.id));
+  const robots = roboticsAvailable(s, 'une');
   return (
     <Panel title="Site survey: where can the UNE found a settlement?" accent="population" style={{ marginBottom: 12 }}>
+      <div className="row small" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+        <span className="muted">These are the charted sites. To build anywhere else, open a world and click its surface:</span>
+        {['moon', 'mars', 'mercury', 'ceres', 'callisto', 'titan'].filter((b) => BODY[b]).map((b) => (
+          <button key={b} className="btn small" onClick={() => nav.go('map', `globe:${b}`)}>{BODY[b].name}</button>
+        ))}
+      </div>
+      <div className="small" style={{ marginBottom: 8, color: robots ? '#6ee7ff' : 'var(--c-dim)' }}>
+        {robots ? 'Robotic outposts are available: machines can work a site with no crew at all.' : `Robotic outposts with no crew become possible with ${TECH[ROBOTIC_TECH]?.name ?? 'Industrial AI'}.`}
+      </div>
       <table className="t">
         <thead><tr><th>Site</th><th>Body</th><th>Kind</th><th className="n">Gravity</th><th className="n">Radiation</th><th>Resources</th><th className="n">Founding cost</th><th /></tr></thead>
         <tbody>
           {sites.map((site) => {
             const plan = foundingPlan(s, site.id, 'une');
+            const robo = robots ? foundingPlan(s, site.id, 'une', true) : null;
             return (
-              <tr key={site.id} style={{ opacity: plan.ok ? 1 : 0.5 }}>
+              <tr key={site.id} style={{ opacity: plan.ok || robo?.ok ? 1 : 0.5 }}>
                 <td className="hl" title={site.description}>{site.name}</td>
                 <td>{BODY[site.body].name}</td>
                 <td className="muted">{site.kind}</td>
                 <td className="n">{site.gravity.toFixed(3)}</td>
                 <td className="n">{fmtNum(site.radiation)}</td>
                 <td className="tiny muted">{site.deposits.map((d) => d.type).join(', ')}</td>
-                <td className="n">{plan.ok ? fmtMoney(plan.cost + plan.transport) : ''}</td>
+                <td className="n">{plan.ok ? fmtMoney(plan.cost + plan.transport) : robo?.ok ? fmtMoney(robo.cost + robo.transport) : ''}</td>
                 <td>
-                  {plan.ok ? (
+                  {plan.ok || robo?.ok ? (
                     <span className="row" style={{ flexWrap: 'nowrap' }}>
                       <input type="text" placeholder="name" style={{ width: 110 }} value={names[site.id] ?? ''} onChange={(e) => setNames({ ...names, [site.id]: e.target.value })} />
-                      <button className="btn small primary" onClick={async () => { const r = await run({ type: 'foundSettlement', siteId: site.id, name: names[site.id] }); if (r.ok) { toast(`Settlement founded at ${site.name}`, 'ok'); onDone(r.id); } }}>Found</button>
+                      {plan.ok && <button className="btn small primary" onClick={async () => { const r = await run({ type: 'foundSettlement', siteId: site.id, name: names[site.id] }); if (r.ok) { toast(`Settlement founded at ${site.name}`, 'ok'); onDone(r.id); } }}>Found</button>}
+                      {robo?.ok && <button className="btn small" style={{ borderColor: '#6ee7ff' }} title={`Robotic outpost, no crew: ${fmtMoney(robo.cost + robo.transport)}`} onClick={async () => { const r = await run({ type: 'foundSettlement', siteId: site.id, name: names[site.id], automated: true }); if (r.ok) { toast(`Robotic outpost activated at ${site.name}`, 'ok'); onDone(r.id); } }}>Robotic</button>}
                     </span>
                   ) : <span className="tiny warn">{plan.error}</span>}
                 </td>

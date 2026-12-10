@@ -128,6 +128,9 @@ export interface SiteDef {
   features: string[];
   description: string;
   node: string; // delta-v graph node id
+  lat?: number; // degrees north, for sites on a surface
+  lon?: number; // degrees east
+  custom?: boolean; // surveyed and founded by the player at a chosen point
 }
 
 export type FacilityCategory =
@@ -514,6 +517,8 @@ export interface Settlement {
   beamCapacity: number;
   kind: string;
   deposits: DepositState[];
+  /** A robotic outpost: machines do all the work and nobody lives here. */
+  automated?: boolean;
 }
 
 export interface DepositState {
@@ -568,6 +573,79 @@ export interface Nation {
   nameCulture: string;
   emigrantsYear: number;
   spaceInvestYear: number;
+  /** How the state is ruled. It changes through elections, coups, revolutions and lost wars. */
+  government?: GovernmentType;
+  governmentSince?: number;
+  /** 0..1: how worn down the country is by fighting. */
+  warExhaustion?: number;
+  /** Day until which UNE sanctions apply. */
+  sanctionedUntil?: number;
+  /** Day of the last UNE diplomatic initiative of each kind, for cooldowns. */
+  diplomacy?: Record<string, number>;
+  /** Day until which a UNE space partnership boosts the national programme. */
+  partnershipUntil?: number;
+  /** People displaced by war who shelter here. */
+  refugees?: number;
+}
+
+export type GovernmentType = 'democracy' | 'union' | 'oneParty' | 'autocracy' | 'monarchy' | 'junta' | 'populist' | 'technocracy' | 'transitional';
+
+export type UneWarStance = 'neutral' | 'mediating' | 'peacekeeping' | 'backA' | 'backB';
+
+export interface War {
+  id: string;
+  a: string;
+  b: string;
+  startDay: number;
+  intensity: number;
+  name?: string;
+  cause?: string;
+  /** Who attacked: 'a' or 'b'. */
+  aggressor?: 'a' | 'b';
+  alliesA?: string[];
+  alliesB?: string[];
+  /** -1 (b is winning) .. +1 (a is winning). */
+  progress?: number;
+  casualties?: number;
+  refugees?: number;
+  /** 0..1 progress of peace talks; an armistice is signed at 1. */
+  talks?: number;
+  stance?: UneWarStance;
+  peacekeepers?: boolean;
+  /** Both sides agreed to keep the fighting out of orbit. */
+  sanctuary?: boolean;
+  aidGiven?: number;
+  lastMediationDay?: number;
+  satellitesLost?: number;
+}
+
+export interface Dispute {
+  id: string;
+  a: string;
+  b: string;
+  startDay: number;
+  issue: string;
+  /** 0..1: war breaks out at 1, the dispute is settled at 0. */
+  heat: number;
+  lastMediationDay?: number;
+  crisisDay?: number;
+}
+
+export interface Pact {
+  a: string;
+  b: string;
+  since: number;
+  brokered?: boolean;
+}
+
+export interface WarRecord {
+  name: string;
+  a: string;
+  b: string;
+  startDay: number;
+  endDay: number;
+  outcome: string;
+  casualties: number;
 }
 
 export interface Corporation {
@@ -900,9 +978,16 @@ export interface SecurityState {
   threats: AsteroidThreat[];
   tension: number;
   aiRisk: number;
-  wars: { id: string; a: string; b: string; startDay: number; intensity: number }[];
+  wars: War[];
   incidentsYear: number;
   forcesCombat: number;
+  disputes?: Dispute[];
+  pacts?: Pact[];
+  warLog?: WarRecord[];
+  /** 0..1 danger that a war between nuclear powers escalates. */
+  nuclearRisk?: number;
+  /** Share of Earth's launch capacity knocked out by war. */
+  launchDisruption?: number;
 }
 
 export interface EventOptionView {
@@ -1004,6 +1089,8 @@ export interface GameState {
   grandProjects: GrandProjectState[];
   gameOver?: { day: number; reason: string; title: string };
   settings: { autoPause: Record<string, boolean>; difficulty: number };
+  /** Colony sites the player surveyed at points of their own choosing. */
+  customSites?: SiteDef[];
 }
 
 export interface CommandResult {

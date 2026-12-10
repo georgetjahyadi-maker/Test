@@ -289,7 +289,11 @@ export function suggestFacilities(s: GameState, st: Settlement, actor: string): 
   let list = backlog > Math.max(80, rate * 8) ? out.filter((x) => x.priority >= 8) : out;
   // Fix power first: no new power-hungry industry while the grid is short
   // Nor staffed industry where every hand is already spoken for
-  if (st.jobs > st.workforce * 1.2) list = list.filter((x) => x.priority >= 8 || facilityJobs(FACILITY[x.type]) <= 0.5 || !!FACILITY[x.type]?.housing);
+  if (st.automated) {
+    // Machines need no homes, air, food, clinics or schools
+    const crewOnly = new Set(['habitat', 'lifeSupport', 'food', 'civic', 'security']);
+    list = list.filter((x) => !crewOnly.has(FACILITY[x.type]?.category) && !['researchLab', 'university', 'electrolysisPlant'].includes(x.type));
+  } else if (st.jobs > st.workforce * 1.2) list = list.filter((x) => x.priority >= 8 || facilityJobs(FACILITY[x.type]) <= 0.5 || !!FACILITY[x.type]?.housing);
   if (st.energy.ratio < 0.9) list = list.filter((x) => x.priority >= 8 || (FACILITY[x.type]?.power ?? 0) <= 0.1 || !!FACILITY[x.type]?.gen);
   return list;
 }

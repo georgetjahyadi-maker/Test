@@ -1,5 +1,6 @@
 // Factions, public opinion, legitimacy, elections, government formation and
 // colonial autonomy.
+import { governmentSupportBias, complianceAdjust } from './geopolitics';
 import type { GameState, Settlement } from '../types';
 import { FACTION, AX } from '../content/actors';
 import { LAW } from '../content/laws';
@@ -158,10 +159,10 @@ export function politicsMonthly(s: GameState): void {
     const leader = s.characters[n.leaderId];
     const fed = leader ? leader.ideology[AX.FED] : 0;
     const interest = lawInterestFor(s, id);
-    const govTarget = clamp(n.publicOpinion * 0.6 + 0.2 + fed * 0.15 + interest * 0.15 - n.grievances * 0.3 + mod(s, 'stateSupport'), 0.02, 0.98);
+    const govTarget = clamp(n.publicOpinion * 0.6 + 0.2 + fed * 0.15 + interest * 0.15 - n.grievances * 0.3 + mod(s, 'stateSupport') + governmentSupportBias(n), 0.02, 0.98);
     n.uneSupport += (govTarget - n.uneSupport) * 0.05;
     n.grievances = Math.max(0, n.grievances * 0.97);
-    n.compliance = clamp(0.4 + n.uneSupport * 0.8, 0, 1);
+    n.compliance = clamp(0.4 + n.uneSupport * 0.8 + complianceAdjust(s, n), 0, 1);
     // Ideology drift toward faction mix
     for (let i = 0; i < n.ideology.length; i++) {
       let v = 0;

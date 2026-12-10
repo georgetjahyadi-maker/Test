@@ -22,7 +22,8 @@ npm install
 npm run dev        # development server at http://localhost:5173
 npm run build      # typecheck and production build into dist/
 npm run preview    # serve the production build
-npm test           # Vitest: determinism, invariants, physics, ship templates
+npm test           # Vitest: determinism, invariants, physics, ship templates, worlds,
+                   # colonies, robotic outposts, geopolitics and save migration
 npm run headless -- --years=150 --seed=helios --every=10 --verbose
 ```
 
@@ -36,6 +37,10 @@ runtime and the save size.
   per second).
 - Underlined numbers open an explanation of how they were computed.
 - Drag to pan and scroll to zoom on the map. Double-click a planet for its local system.
+- Select a world and choose **View surface** to open its globe. Drag to turn it, scroll to
+  zoom, and click the ground to survey that point for a colony.
+- On **Member States**, click a country on the world map to select it. The buttons above
+  the map change what the colours show.
 - The game autosaves every in-game year. **Game / Saves** holds save slots, export and
   import of `.helios` files, audio settings and a colour-blind palette.
 
@@ -53,6 +58,19 @@ runtime and the save size.
   materials. Routes carry freight and passengers under launch capacity, spaceport and
   propellant limits. Transfer hubs forward goods and travellers to surface bases, and
   regional markets price goods between import parity and export netback.
+- **Worlds.** Every body has a globe you can turn: a lit sphere with relief, craters,
+  maria, canyons, ice caps, cloud decks and night-side city lights, generated from the
+  same terrain model the simulation uses. Named features are labelled and every site and
+  settlement stands on the surface as a marker.
+- **Colonies anywhere.** Besides the 8 new charted sites on the Moon and Mars, you can
+  click any point on a solid world to survey it. The terrain under the point decides its
+  deposits, sunlight and hazards (polar cold traps hold ice, maria hold titanium, Tharsis
+  has lava tubes). Sites must stand at least 5° apart and are saved with the campaign.
+- **Robotic outposts.** Once Industrial AI is researched, a site can be worked by machines
+  with no crew. An outpost needs no air, food or housing, only power and spare parts. It
+  works at 62% of a human crew's efficiency at first and improves with later robotics
+  research. Machines can also work places people cannot, such as Io, and a crew can be
+  sent later to turn an outpost into an ordinary settlement.
 - **Population.** Age bands, births, deaths, migration, radiation, low-gravity health,
   education, wellbeing and local identity for every settlement.
 - **Politics.** The Assembly of Humanity and the Chamber of Nations with whipped votes on
@@ -64,12 +82,26 @@ runtime and the save size.
   player delegates.
 - **Research.** 97 technologies in tiers, funded by the UNE, member states, corporations,
   settlement laboratories and, late on, swarm computing.
+- **Geopolitics.** A world map of the 15 member states and blocs with map modes for
+  politics, conflict, government, UNE support, stability and relations. Each state has a
+  government (democracy, union, one-party state, autocracy, monarchy, junta, populist,
+  technocracy or transitional) that can fall to coups, revolutions, populist waves and
+  reform. Relations drift with ideology, alliances and grievances. Quarrels become
+  disputes, crises and wars, and defence pacts pull allies in.
+- **War and diplomacy.** A war closes the spaceports of the states fighting it, cuts their
+  assessments, strands the colonies they sponsor, displaces people, can spill into orbit
+  as anti-satellite strikes, and raises the risk of a nuclear exchange that ends the game.
+  You can pay state visits, give aid, sign space partnerships, share technology, press for
+  payment, impose or lift sanctions, broker defence pacts, mediate disputes, ask the Earth
+  Compact Court to rule, lead peace talks, send peacekeepers and relief, demand an orbital
+  sanctuary, or take a side. Each action costs political capital or money. The Secretariat
+  can be told to handle routine diplomacy, which shortens wars but does not prevent them.
 - **Security.** Asteroid threats and deflection, orbital debris and the Kessler risk,
-  piracy, patrol fleets, war and AI risk.
+  piracy, patrol fleets and AI risk.
 - **The Helios swarm.** A collector designer (radius, area, cells, structure, radiators,
   station-keeping, transmission and computing), cohort ageing and failure, power beamed
   to Earth and colonies, the Solar Energy Trust and self-replicating industry.
-- **History.** About 50 authored and systemic events with choices, 21 milestones, a
+- **History.** About 55 authored and systemic events with choices, 22 milestones, a
   chronicle of the campaign by era, and a long-term statistics archive.
 
 ## Architecture
@@ -77,15 +109,17 @@ runtime and the save size.
 ```
 src/sim       Pure TypeScript simulation: no DOM, no rendering, runs in Node or a worker
   core        RNG streams, calendar, breakdowns (explanations), formatting
-  content     Data: goods, facilities, components, templates, techs, laws, events, actors
+  content     Data: goods, facilities, components, templates, techs, laws, events, actors,
+              planetary terrain and the world map
   physics     Orbits, delta-v graph, ship engineering, collector physics
-  systems     Settlements, logistics, markets, politics, legislature, research, security,
-              Dyson swarm, events, milestones, statistics
+  systems     Settlements, logistics, markets, politics, geopolitics, legislature, research,
+              security, Dyson swarm, events, milestones, statistics
   ai          Planner, actions and the actors (nations, corporations, colonial
               governments, the UNE Secretariat)
 src/worker    The simulation worker: time control and state snapshots
 src/client    Worker client and IndexedDB save storage (gzip)
-src/render    Canvas 2D pixel rendering: solar map, planets, ships, colonies
+src/render    Canvas 2D pixel rendering: solar map, surface globes, world map, planets,
+              ships, colonies
 src/ui        React panels
 tests         Vitest suites
 tools         Headless campaign runner
@@ -96,6 +130,10 @@ political systems run monthly, quarterly or yearly. All randomness comes from na
 streams seeded from the world seed. Iteration order is always stable, so the same seed
 and the same commands give the same history, and a loaded save continues exactly as the
 original would have. The tests check both.
+
+Saves carry a version number and are migrated on load. Version 2 added governments,
+disputes, pacts, the richer war model and player-surveyed sites; version 1 saves still
+load.
 
 ### Where the build differs from the development plan
 
@@ -122,21 +160,31 @@ Results from the headless autoplayer (every domain delegated, seed `helios`, 140
 | UNE Lunar Base | 2048 | |
 | Cislunar Propellant Economy | 2054 | |
 | Permanent Lunar Civilization | 2060 | 2058–2070 |
-| Humans on Mars | 2116 | 2080–2110 |
-| First Asteroid Mine | 2118 | |
-| First Light (first Helios collector) | 2143 | |
-| One Million Beyond Earth | 2149 | |
-| Autonomous Industrial Civilization | 2153 | |
+| Humans on Mars | 2100 | 2080–2110 |
+| First Asteroid Mine | 2102 | |
+| First Light (first Helios collector) | 2145 | |
+| One Million Beyond Earth | 2145 | |
+| Autonomous Industrial Civilization | 2158 | |
+| Million Dyson Collectors | 2185 | |
 
-- The off-world population reaches about 58,000 by 2087, 255,000 by 2107 and 4.3 million
-  by 2187. Of 27 settlements in 2187, 5 are empty and 2 have poor wellbeing.
+- The off-world population reaches about 68,000 by 2087, 304,000 by 2107 and 3.6 million
+  by 2187. Of 30 settlements in 2187, 7 are empty and 4 have poor wellbeing. The UNE ends
+  the run solvent on this seed and on seed `b`.
 - A player who keeps the default delegation and founds bases on the Moon, at L1, in Mars
-  orbit and on Mars in the first few years sees all of them survive and grow for 50 years.
+  orbit and on Mars in the first few years sees all of them survive and grow for 50 years
+  (re-run after the geopolitics update, with every decision left to its default).
+- Geopolitics over 100 years on four seeds. Left unmanaged, the world fights 1 to 8 wars
+  that last 3 to 7 years and kill up to 1.3 million people each; launch capacity lost to
+  war peaks between 13% and 46%, and on one seed the nuclear risk passes the 60% line.
+  With diplomacy delegated to the Secretariat there are 0 to 6 wars, most ending within
+  3 years with far fewer dead, and the nuclear risk stays below 45%.
 
 Known weaknesses:
 
-- The autoplayer now reaches Mars late (2116), outside the plan's target. A player can
-  found Mars bases from about 2050.
+- The autoplayer does not use robotic outposts except at sites only machines can work,
+  and it never surveys new sites of its own. Both are tools for the player.
+- Wars are fought only between the states and blocs of Earth. Colonies feel them through
+  their sponsors, launch capacity and funding, but are not attacked.
 - Ceres and other belt sites can be founded one-way but cannot be kept supplied with the
   early ships (round trips take over six years), so a base there still dies out.
 - Most people end up in cislunar space, and the swarm captures only a tiny share of the

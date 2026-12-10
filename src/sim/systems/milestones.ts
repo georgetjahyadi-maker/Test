@@ -27,6 +27,7 @@ export function milestoneChecks(s: GameState): Record<string, boolean> {
     propellant_economy: prop >= 10000,
     first_offworld_birth: sts.some((st) => st.pop.localBorn >= 1),
     asteroid_mining: sts.some((st) => ['nea', 'belt'].includes(SITE[st.siteId].region) && st.facilities.some((f) => (f.type === 'asteroidMiner' || f.type === 'autoMiner') && f.utilization > 0.05)),
+    first_robotic_outpost: sts.some((st) => st.automated === true),
     mars_landing: sts.some((st) => SITE[st.siteId].body === 'mars' && SITE[st.siteId].kind === 'surface'),
     multiplanetary: marsPop >= 10000,
     independent_industry: sts.some((st) => st.closure >= 0.8 && popOf(st) >= 1000),

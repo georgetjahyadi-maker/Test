@@ -256,3 +256,25 @@ export function isGoverned(st: Settlement): boolean {
 export function isIndependent(st: Settlement): boolean {
   return st.status === 'independent' || st.status === 'associated';
 }
+
+/** How much of a human crew's work the machines of an unstaffed base get done (0..1). */
+export function roboticSkill(s: GameState): number {
+  if (known(s, 'self_replicating_industry')) return 1;
+  if (known(s, 'partial_self_replication')) return 0.92;
+  if (known(s, 'self_maintaining_systems')) return 0.82;
+  return 0.62;
+}
+
+/** Spare parts an unstaffed base uses, relative to one with technicians on hand. */
+export function roboticUpkeep(s: GameState): number {
+  if (known(s, 'partial_self_replication')) return 1;
+  if (known(s, 'self_maintaining_systems')) return 1.2;
+  return 1.6;
+}
+
+/** Discretionary federal grants pause while the treasury is nearly empty: the UNE does not borrow to give money away. */
+export function uneGrantsOpen(s: GameState): boolean {
+  let rev = 0;
+  for (const k in s.une.revenueLastYear) if (k !== 'Bond issuance') rev += s.une.revenueLastYear[k];
+  return s.une.treasury > Math.max(5e9, rev * 0.05);
+}

@@ -1,6 +1,6 @@
 // Delta-v transport network built from patched-conic approximations.
 import { BODY, AU_KM } from '../content/bodies';
-import { SITES } from '../content/sites';
+import { SITES, onSitesChanged } from '../content/sites';
 
 const MU_SUN = 1.32712e11;
 
@@ -174,6 +174,11 @@ function addPair(g: DvGraph, a: DvEdge, backDv?: number, backAero?: number, back
 }
 
 let GRAPH: DvGraph | null = null;
+// A newly surveyed site adds a node, so the graph and every cached path are rebuilt
+onSitesChanged(() => {
+  GRAPH = null;
+  pathCache.clear();
+});
 
 export function getGraph(): DvGraph {
   if (GRAPH) return GRAPH;

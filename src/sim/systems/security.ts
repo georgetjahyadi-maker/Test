@@ -269,40 +269,13 @@ function tensionMonthly(s: GameState): void {
   }
   const avgG = n ? griev / n : 0;
   const legit = s.une.metrics.legitimacy ?? 0.6;
-  const target = clamp(0.15 + avgG * 0.3 + (1 - legit) * 0.3 + (m.tension ?? 0) + s.earth.climateStress * 0.15 + ((s.events.flags.resourceScramble as number) ?? 0) * 0.1, 0, 1);
+  // Wars and unresolved crises set every government on edge (see geopolitics.ts for the wars themselves)
+  let conflict = 0;
+  for (const w of s.security.wars) conflict += 0.12 + w.intensity * 0.12;
+  for (const d of s.security.disputes ?? []) conflict += d.heat * 0.05;
+  const target = clamp(0.15 + avgG * 0.3 + (1 - legit) * 0.3 + (m.tension ?? 0) + s.earth.climateStress * 0.15 + ((s.events.flags.resourceScramble as number) ?? 0) * 0.1 + Math.min(0.4, conflict), 0, 1);
   s.security.tension += (target - s.security.tension) * 0.03 + gaussian(s, 'tension') * 0.005;
   s.security.tension = clamp(s.security.tension, 0, 1);
-  // Wars
-  if (s.security.wars.length === 0 && s.security.tension > 0.72 && chance(s, 'tension', (s.security.tension - 0.72) * 0.012)) {
-    const ids = Object.keys(s.nations).sort();
-    let worst: [string, string] | null = null;
-    let wv = Infinity;
-    for (const a of ids) for (const b of ids) {
-      if (a >= b) continue;
-      const v = s.nations[a].relations[b] ?? 0;
-      if (v < wv) { wv = v; worst = [a, b]; }
-    }
-    if (worst && wv < -0.2) {
-      s.security.wars.push({ id: nextId(s, 'war'), a: worst[0], b: worst[1], startDay: s.day, intensity: 0.5 });
-      addHistory(s, `War between ${s.nations[worst[0]].short} and ${s.nations[worst[1]].short}`, `Diplomacy collapses and fighting breaks out between ${s.nations[worst[0]].name} and ${s.nations[worst[1]].name}, including attacks on orbital infrastructure.`, 'security', 5, worst);
-      s.earth.orbitalObjects += 0.3;
-      s.events.flags.warStarted = s.day;
-    }
-  }
-  for (const w of s.security.wars) {
-    w.intensity = clamp(w.intensity + gaussian(s, 'tension') * 0.05 - 0.02 * (legit - 0.4), 0, 1);
-    if (w.intensity > 0.97 && s.security.tension > 0.9 && !s.laws.arms_control && chance(s, 'tension', 0.02)) {
-      s.gameOver = { day: s.day, reason: `The war between ${s.nations[w.a].name} and ${s.nations[w.b].name} escalated to a general nuclear exchange.`, title: 'Global Nuclear War' };
-      addHistory(s, 'Global nuclear war', s.gameOver.reason, 'disaster', 5);
-    }
-  }
-  const ended = s.security.wars.filter((w) => w.intensity < 0.05 || s.day - w.startDay > 365 * 4);
-  for (const w of ended) {
-    addHistory(s, `Ceasefire between ${s.nations[w.a].short} and ${s.nations[w.b].short}`, 'An armistice ends the fighting after UNE mediation.', 'security', 3, [w.a, w.b]);
-    s.nations[w.a].relations[w.b] = 0;
-    s.nations[w.b].relations[w.a] = 0;
-  }
-  s.security.wars = s.security.wars.filter((w) => !ended.includes(w));
 }
 
 function aiRiskMonthly(s: GameState): void {

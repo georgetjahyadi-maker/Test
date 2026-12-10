@@ -3,6 +3,8 @@ import type { GameState } from './types';
 import { SAVE_VERSION } from './systems/init';
 import { invalidateModifiers } from './systems/modifiers';
 import { resetLogisticsRuntime } from './systems/logistics';
+import { ensureGeo } from './systems/geopolitics';
+import { registerCustomSites } from './content/sites';
 
 export function serialize(s: GameState): string {
   return JSON.stringify(s);
@@ -11,7 +13,14 @@ export function serialize(s: GameState): string {
 type Migration = (raw: any) => any;
 
 // Migration chain: MIGRATIONS[v] upgrades a save from version v to v+1.
-const MIGRATIONS: Record<number, Migration> = {};
+const MIGRATIONS: Record<number, Migration> = {
+  // 1 → 2: governments, disputes, alliances and richer wars; sites surveyed by the player
+  1: (raw) => {
+    raw.customSites ??= [];
+    if (raw.security && raw.nations && raw.une?.delegation) ensureGeo(raw as GameState);
+    return raw;
+  },
+};
 
 export function deserialize(json: string): GameState {
   let raw = JSON.parse(json);
@@ -27,6 +36,7 @@ export function deserialize(json: string): GameState {
   if (v > SAVE_VERSION) throw new Error(`Save is from a newer version (${v}).`);
   invalidateModifiers();
   resetLogisticsRuntime();
+  registerCustomSites(raw.customSites);
   return raw as GameState;
 }
 

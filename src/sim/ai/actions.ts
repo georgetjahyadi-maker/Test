@@ -1,10 +1,10 @@
 // Primitive actions shared by AI actors and player commands.
 import type { GameState, Settlement, CommandResult, Route } from '../types';
 import { FACILITY } from '../content/facilities';
-import { SITE } from '../content/sites';
+import { onSitesChanged, SITE } from '../content/sites';
 import { nextId } from '../core/util';
 import { queueConstruction, createRoute, createFleet } from '../systems/factory';
-import { capitalCost, actorFunds, debit, regionOf, popOf, actorName } from '../systems/helpers';
+import { capitalCost, actorFunds, debit, regionOf, popOf, actorName, uneGrantsOpen } from '../systems/helpers';
 import { mod } from '../systems/modifiers';
 import { designStats, planFor, netProducer, settlementAtNode } from '../systems/designs';
 import type { RoutePlan } from '../physics/engineering';
@@ -25,7 +25,7 @@ export function invest(s: GameState, actor: string, st: Settlement, type: string
   // UNE matching funds for lunar industry
   const lunarMatch = mod(s, 'lunarFund');
   let match = 0;
-  if (lunarMatch > 0 && actor !== 'une' && regionOf(st) === 'luna' && def.category !== 'habitat') match = cost * lunarMatch;
+  if (lunarMatch > 0 && actor !== 'une' && regionOf(st) === 'luna' && def.category !== 'habitat' && uneGrantsOpen(s)) match = Math.min(cost * lunarMatch, Math.max(0, s.une.treasury * 0.1));
   const funds = actorFunds(s, actor) + (s.settlements[actor] ? Math.max(5e8, s.settlements[actor].economy.gdp) : 0);
   if (funds < cost - match && !(actor === 'une' && s.une.bondsAuthorized)) return { ok: false, error: `Insufficient funds: needs ${(cost / 1e9).toFixed(2)}B cr.` };
   capitalCost(s, actor, cost - match, 'Construction');
@@ -136,6 +136,7 @@ function reassignFleets(s: GameState, owner: string, route: Route, wantTonnes: n
 }
 
 const pathDvCache = new Map<string, number>();
+onSitesChanged(() => pathDvCache.clear());
 /** Impulsive delta-v between two graph nodes (km/s), no aerobraking. */
 export function pathDv(from: string, to: string): number {
   const key = `${from}|${to}`;

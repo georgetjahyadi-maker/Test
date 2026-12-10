@@ -74,6 +74,7 @@ export function UNEPanel() {
               ['research', 'Research: keep the research queue filled'],
               ['expansion', 'Expansion: found new UNE settlements'],
               ['legislation', 'Legislation: propose useful laws and advance colony status'],
+              ['diplomacy', 'Diplomacy: mediate disputes and wars between member states'],
               ['events', 'Decisions: resolve events automatically (no pauses)'],
             ].map(([k, label]) => (
               <label key={k} className="row" style={{ marginBottom: 4, cursor: 'pointer' }}>

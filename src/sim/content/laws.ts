@@ -67,7 +67,7 @@ export const LAWS: LawDef[] = [
   {
     id: 'lunar_fund', name: 'Lunar Industrialization Fund', category: 'industry',
     description: 'The UNE matches 30% of member-state and corporate investment in lunar facilities.',
-    effectsText: ['UNE pays 30% of private and national lunar capex', 'Lunar investment +40%'],
+    effectsText: ['UNE pays 30% of private and national lunar capex', 'Lunar investment +40%', 'Paused while the treasury is nearly empty'],
     nationsThreshold: 'qualified', assemblyThreshold: 'simple', axes: [0.3, 0.7, 0.2, 0, 0.1, 0, 0],
     interests: { corporate: 0.6, spacefaring: 0.5, developing: -0.1 }, modifiers: { lunarFund: 0.3 }, capitalCost: 20, annualCost: 0, repealable: true,
   },
@@ -358,7 +358,7 @@ export const LAWS: LawDef[] = [
   {
     id: 'freight_subsidy', name: 'Colonial Freight Subsidy', category: 'transport',
     description: 'The UNE pays 25% of freight costs on supply routes to settlements.',
-    effectsText: ['UNE pays 25% of settlement freight costs', 'Colonial sentiment +'],
+    effectsText: ['UNE pays 25% of settlement freight costs', 'Colonial sentiment +', 'Paused while the treasury is nearly empty'],
     nationsThreshold: 'qualified', assemblyThreshold: 'simple', axes: [0.4, 0.5, -0.3, 0, 0, 0, 0.2],
     interests: { offworld: 0.6, earth: -0.2 }, modifiers: { freightSubsidy: 0.25 }, capitalCost: 15, repealable: true,
   },

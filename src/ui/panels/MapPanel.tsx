@@ -6,12 +6,46 @@ import { SITE, SITES } from '../../sim/content/sites';
 import { useNav, Bar } from '../components';
 import { popOf, STATUS_LABEL, tierOf } from '../../sim/systems/helpers';
 import { fmtNum, fmtMoney, fmtPct, fmtDays } from '../../sim/core/format';
-import { foundingPlan } from '../../sim/systems/colonies';
+import { foundingPlan, roboticsAvailable } from '../../sim/systems/colonies';
+import { GlobeScreen } from '../GlobeScreen';
 import { lightDelaySeconds } from '../../sim/physics/orbits';
 import { STATUS_COLOR } from '../../render/palette';
 import { SPEEDS } from '../../client/client';
 
+type OpenGlobe = (body: string, site?: string) => void;
+
+// The globe that was open when the player last left the map, so coming back returns to it
+let lastGlobe: { body: string; site?: string } | null = null;
+
+// The map panel is two views: the orbital map of the system and the surface globe of one world.
 export function MapPanel() {
+  const nav = useNav();
+  const [globe, setGlobeState] = useState<{ body: string; site?: string } | null>(lastGlobe);
+  const setGlobe = (g: { body: string; site?: string } | null) => {
+    lastGlobe = g;
+    setGlobeState(g);
+  };
+  // Other screens open a globe by navigating here with "globe:<body>[:<site>]"
+  const asked = nav.selection.map;
+  useEffect(() => {
+    if (!asked?.startsWith('globe:')) return;
+    const [, body, site] = asked.split(':');
+    if (BODY[body]) setGlobe({ body, site });
+    nav.select('map', '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+  return (
+    <div className="mapwrap">
+      {globe ? (
+        <GlobeScreen body={globe.body} focusSite={globe.site} onBack={() => setGlobe(null)} />
+      ) : (
+        <SolarMap onGlobe={(body, site) => setGlobe({ body, site })} />
+      )}
+    </div>
+  );
+}
+
+function SolarMap({ onGlobe }: { onGlobe: OpenGlobe }) {
   const s = useGame()!;
   const wrap = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -126,7 +160,7 @@ export function MapPanel() {
   };
 
   return (
-    <div className="mapwrap">
+    <>
       <div className="mapcanvas" ref={wrap}>
         <canvas ref={canvasRef} />
         <div className="map-modes">
@@ -141,14 +175,14 @@ export function MapPanel() {
           <button className="btn small" onClick={() => rendererRef.current?.zoomAt((wrap.current!.clientWidth) / 2, wrap.current!.clientHeight / 2, 1.3)}>+</button>
           <button className="btn small" onClick={() => rendererRef.current?.zoomAt(wrap.current!.clientWidth / 2, wrap.current!.clientHeight / 2, 1 / 1.3)}>−</button>
           <button className="btn small" onClick={() => rendererRef.current?.resetView()}>Reset</button>
-          <span className="tiny muted" style={{ alignSelf: 'center', marginLeft: 6 }}>Drag to pan · wheel to zoom · double-click a planet for its system</span>
+          <span className="tiny muted" style={{ alignSelf: 'center', marginLeft: 6 }}>Drag to pan · wheel to zoom · double-click a planet for its system · select a world and open its surface to place colonies</span>
         </div>
         <MapLegend mode={mode} />
       </div>
       <aside className="side">
-        <SideInfo id={selected} focus={focus} onFocus={(b) => { const r = rendererRef.current!; r.focus = b; r.resetView(); setFocus(b); }} goColony={(id) => nav.go('colonies', id)} />
+        <SideInfo id={selected} focus={focus} onGlobe={onGlobe} onFocus={(b) => { const r = rendererRef.current!; r.focus = b; r.resetView(); setFocus(b); }} goColony={(id) => nav.go('colonies', id)} />
       </aside>
-    </div>
+    </>
   );
 }
 
@@ -174,7 +208,9 @@ function MapLegend({ mode }: { mode: MapMode }) {
   );
 }
 
-function SideInfo({ id, focus, onFocus, goColony }: { id: string | null; focus: string | null; onFocus: (b: string) => void; goColony: (id: string) => void }) {
+const SURFACE_SHORTCUTS = ['earth', 'moon', 'mars', 'mercury', 'ceres', 'europa', 'ganymede', 'callisto', 'titan'];
+
+function SideInfo({ id, focus, onFocus, onGlobe, goColony }: { id: string | null; focus: string | null; onFocus: (b: string) => void; onGlobe: OpenGlobe; goColony: (id: string) => void }) {
   const s = useGame()!;
   if (!id) {
     const sts = Object.values(s.settlements).sort((a, b) => popOf(b) - popOf(a));
@@ -184,13 +220,20 @@ function SideInfo({ id, focus, onFocus, goColony }: { id: string | null; focus: 
         <div className="muted small" style={{ marginBottom: 10 }}>
           {focus ? BODY[focus].description : 'Select a world or settlement. Everything here moves on real orbits: launch windows open and close, and light delay grows as worlds drift apart.'}
         </div>
+        {focus && <button className="btn primary" style={{ marginBottom: 10 }} onClick={() => onGlobe(focus)}>View {BODY[focus].name}'s surface</button>}
+        <div className="muted tiny" style={{ marginBottom: 4 }}>SURFACE GLOBES</div>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 4, marginBottom: 10 }}>
+          {SURFACE_SHORTCUTS.filter((b) => BODY[b]).map((b) => (
+            <button key={b} className="btn small" onClick={() => onGlobe(b)}>{BODY[b].name}</button>
+          ))}
+        </div>
         <div className="muted tiny" style={{ marginBottom: 4 }}>SETTLEMENTS</div>
         <table className="t">
           <tbody>
             {sts.map((st) => (
               <tr key={st.id} className="click" onClick={() => goColony(st.id)}>
-                <td><span className="tag" style={{ borderColor: STATUS_COLOR[st.status], color: STATUS_COLOR[st.status] }}>{st.status.slice(0, 4)}</span>{st.name}</td>
-                <td className="n">{fmtNum(popOf(st))}</td>
+                <td>{st.automated ? <span className="tag" style={{ borderColor: '#6ee7ff', color: '#6ee7ff' }}>robo</span> : <span className="tag" style={{ borderColor: STATUS_COLOR[st.status], color: STATUS_COLOR[st.status] }}>{st.status.slice(0, 4)}</span>}{st.name}</td>
+                <td className="n">{st.automated ? '—' : fmtNum(popOf(st))}</td>
               </tr>
             ))}
           </tbody>
@@ -198,7 +241,7 @@ function SideInfo({ id, focus, onFocus, goColony }: { id: string | null; focus: 
       </div>
     );
   }
-  if (id.startsWith('site:')) return <SiteInfo siteId={id.slice(5)} />;
+  if (id.startsWith('site:')) return <SiteInfo siteId={id.slice(5)} onGlobe={onGlobe} />;
   const st = s.settlements[id];
   if (st) {
     const site = SITE[st.siteId];
@@ -208,6 +251,7 @@ function SideInfo({ id, focus, onFocus, goColony }: { id: string | null; focus: 
         <h3>{st.name}</h3>
         <div className="muted small">{site.name} · {BODY[site.body].name}</div>
         <div className="row" style={{ margin: '6px 0' }}>
+          {st.automated && <span className="tag" style={{ borderColor: '#6ee7ff', color: '#6ee7ff' }}>Robotic outpost</span>}
           <span className="tag" style={{ borderColor: STATUS_COLOR[st.status], color: STATUS_COLOR[st.status] }}>{STATUS_LABEL[st.status]}</span>
           <span className="tag">{tierOf(pop)}</span>
         </div>
@@ -222,7 +266,10 @@ function SideInfo({ id, focus, onFocus, goColony }: { id: string | null; focus: 
           <span className="k">Light delay to Earth</span><span className="v">{(lightDelaySeconds('earth', site.body, s.day) / 60).toFixed(1)} min</span>
         </div>
         <div className="hr" />
-        <button className="btn primary" onClick={() => goColony(st.id)}>Open colony</button>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="btn primary" onClick={() => goColony(st.id)}>Open colony</button>
+          {site.lat !== undefined && <button className="btn" onClick={() => onGlobe(site.body, site.id)}>Show on globe</button>}
+        </div>
       </div>
     );
   }
@@ -243,25 +290,31 @@ function SideInfo({ id, focus, onFocus, goColony }: { id: string | null; focus: 
         {b.id !== 'sun' && <><span className="k">Solar flux</span><span className="v">{(1361 / Math.pow(parent ? BODY[parent].a : b.a, 2)).toFixed(0)} W/m²</span></>}
         {b.id !== 'earth' && b.id !== 'sun' && <><span className="k">Light delay</span><span className="v">{(lightDelaySeconds('earth', id, s.day) / 60).toFixed(1)} min</span></>}
       </div>
-      {b.id !== 'sun' && b.type !== 'moon' && <div className="row" style={{ marginTop: 8 }}><button className="btn" onClick={() => onFocus(id)}>View planetary system</button></div>}
+      <div className="row" style={{ marginTop: 8, gap: 6, flexWrap: 'wrap' }}>
+        <button className="btn primary" onClick={() => onGlobe(id)}>View surface</button>
+        {b.id !== 'sun' && b.type !== 'moon' && <button className="btn" onClick={() => onFocus(id)}>View planetary system</button>}
+      </div>
       {sites.length > 0 && (
         <>
           <div className="hr" />
           <div className="muted tiny" style={{ marginBottom: 4 }}>SITES</div>
-          {sites.map((site) => <SiteInfo key={site.id} siteId={site.id} compact />)}
+          {sites.map((site) => <SiteInfo key={site.id} siteId={site.id} compact onGlobe={onGlobe} />)}
         </>
       )}
     </div>
   );
 }
 
-function SiteInfo({ siteId, compact }: { siteId: string; compact?: boolean }) {
+function SiteInfo({ siteId, compact, onGlobe }: { siteId: string; compact?: boolean; onGlobe?: OpenGlobe }) {
   const s = useGame()!;
   const nav = useNav();
   const site = SITE[siteId];
   const st = Object.values(s.settlements).find((x) => x.siteId === siteId);
   const [name, setName] = useState('');
   const plan = st ? null : foundingPlan(s, siteId, 'une');
+  const robots = roboticsAvailable(s, 'une');
+  const robo = st || !robots ? null : foundingPlan(s, siteId, 'une', true);
+  if (!site) return null;
   return (
     <div style={{ border: '1px solid var(--border)', padding: 8, marginBottom: 6, background: '#0b1119' }}>
       <div className="row">
@@ -274,7 +327,7 @@ function SiteInfo({ siteId, compact }: { siteId: string; compact?: boolean }) {
       </div>
       {site.deposits.length > 0 && <div className="tiny" style={{ marginTop: 3 }}>{site.deposits.map((d) => <span key={d.name} className="tag c-industry">{d.name}</span>)}</div>}
       {st ? (
-        <button className="btn small" style={{ marginTop: 6 }} onClick={() => nav.go('colonies', st.id)}>{st.name} ({fmtNum(popOf(st))}) →</button>
+        <button className="btn small" style={{ marginTop: 6 }} onClick={() => nav.go('colonies', st.id)}>{st.name} ({st.automated ? 'robotic' : fmtNum(popOf(st))}) →</button>
       ) : plan && (
         <div style={{ marginTop: 6 }}>
           {plan.ok ? (
@@ -291,8 +344,18 @@ function SiteInfo({ siteId, compact }: { siteId: string; compact?: boolean }) {
           ) : (
             <div className="tiny warn">{plan.error}</div>
           )}
+          {robo && (robo.ok ? (
+            <div className="row" style={{ marginTop: 4, justifyContent: 'space-between' }}>
+              <span className="tiny">Robotic: {fmtMoney(robo.cost + robo.transport)}, no crew</span>
+              <button className="btn small" style={{ borderColor: '#6ee7ff' }} onClick={async () => {
+                const r = await run({ type: 'foundSettlement', siteId, name, automated: true });
+                if (r.ok) toast(`Robotic outpost activated at ${site.name}`, 'ok');
+              }}>Found robotic outpost</button>
+            </div>
+          ) : !plan.ok && robo.error !== plan.error ? <div className="tiny warn">Robotic: {robo.error}</div> : null)}
         </div>
       )}
+      {onGlobe && site.lat !== undefined && <button className="btn small ghost" style={{ marginTop: 6 }} onClick={() => onGlobe(site.body, site.id)}>Show on globe</button>}
     </div>
   );
 }

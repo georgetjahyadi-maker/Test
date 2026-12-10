@@ -28,6 +28,7 @@ export const MILESTONES: MilestoneDef[] = [
   { id: 'propellant_economy', name: 'Cislunar Propellant Economy', description: 'Off-world propellant production exceeds 10,000 t per year.', era: 2 },
   { id: 'first_offworld_birth', name: 'First Child Born Beyond Earth', description: 'A human being is born beyond Earth.', era: 2 },
   { id: 'asteroid_mining', name: 'First Asteroid Mine', description: 'An asteroid mining settlement begins production.', era: 2 },
+  { id: 'first_robotic_outpost', name: 'Machines Alone', description: 'A robotic outpost works a site with no human crew.', era: 2 },
   { id: 'mars_landing', name: 'Humans on Mars', description: 'A permanent settlement is founded on Mars.', era: 3 },
   { id: 'multiplanetary', name: 'Multiplanetary Humanity', description: 'Ten thousand people live on Mars.', era: 3 },
   { id: 'independent_industry', name: 'Independent Space Industry', description: 'An off-world settlement reaches 80% industrial closure.', era: 3 },

@@ -7,7 +7,7 @@ import { FACILITY } from '../content/facilities';
 import { clamp } from '../core/util';
 import { rand } from '../core/rng';
 import { mods } from './modifiers';
-import { credit, debit, addAlert, addHistory, regionOf, popOf, actorName } from './helpers';
+import { credit, debit, addAlert, addHistory, regionOf, popOf, actorName, uneGrantsOpen } from './helpers';
 import { designStats, planFor, settlementAtNode, netProducer } from './designs';
 import { immigrate, price } from './settlements';
 import { createFleet } from './factory';
@@ -36,7 +36,7 @@ export function launchPrice(s: GameState): number {
 }
 
 export function monthlyLaunchCap(s: GameState): number {
-  return (s.earth.launchCapacity * (1 + (mods(s).launchCapacity ?? 0))) / 12;
+  return (s.earth.launchCapacity * (1 + (mods(s).launchCapacity ?? 0)) * (1 - (s.security.launchDisruption ?? 0))) / 12;
 }
 
 type LaunchUse = 'hub' | 'cargo' | 'propellant' | 'ships';
@@ -647,7 +647,7 @@ function runRoute(s: GameState, r: Route): void {
     }
     credit(s, r.owner, freight * markup, 'Freight revenue');
     const subsidy = (m.freightSubsidy ?? 0) * freight * markup;
-    if (subsidy > 0) {
+    if (subsidy > 0 && uneGrantsOpen(s)) {
       debit(s, 'une', subsidy, 'Freight subsidy');
       dest.economy.treasury += subsidy;
     }

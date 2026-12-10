@@ -14,6 +14,7 @@ import { clamp } from '../core/util';
 import { dayFromCivil, formatDate } from '../core/time';
 import { SITE } from './sites';
 import { LAW } from './laws';
+import { diplomacyCommand, diplomacyInfo, warImpact, issueLabel, type DiplomacyCommand } from '../systems/geopolitics';
 import { FACILITY } from './facilities';
 
 const bill = (s: GameState, law: string) => {
@@ -596,15 +597,30 @@ export const EVENTS: EventDef[] = [
     ],
   },
   {
-    id: 'war_mediation', category: 'security', cooldownDays: 365, deadlineDays: 45, pause: true,
-    trigger: (s) => (s.security.wars.length > 0 ? { war: s.security.wars[0].id } : null),
-    title: () => 'War on Earth',
-    text: (s, c) => { const w = s.security.wars.find((x) => x.id === c.war); return w ? `Fighting continues between ${s.nations[w.a].name} and ${s.nations[w.b].name}. Orbital debris is spreading, and member states demand that the UNE act.` : 'A war rages.'; },
-    options: () => [
-      { id: 'mediate', label: 'Lead peace talks', desc: 'Spend 30 political capital. Success depends on legitimacy.', available: (s) => (s.une.politicalCapital < 30 ? 'Needs 30 political capital' : null), effect: (s, c) => { s.une.politicalCapital -= 30; const w = s.security.wars.find((x) => x.id === c.war); if (w) w.intensity -= 0.3 * (s.une.metrics.legitimacy ?? 0.5) * 2; }, ai: 2 },
-      { id: 'sanctions', label: 'Impose UNE sanctions on both', desc: 'Costly for everyone.', effect: (s, c) => { const w = s.security.wars.find((x) => x.id === c.war); if (w) { w.intensity -= 0.15; nationSupport(s, w.a, -0.1); nationSupport(s, w.b, -0.1); } } },
-      { id: 'stay', label: 'Stay neutral', desc: 'The Security Bloc gains support.', effect: (s) => factionBoost(s, 'security', 1.1) },
-    ],
+    id: 'war_mediation', category: 'security', cooldownDays: 240, deadlineDays: 45, pause: true,
+    trigger: (s) => { const w = [...s.security.wars].sort((x, y) => y.intensity - x.intensity)[0]; return w ? { war: w.id } : null; },
+    title: (s, c) => { const w = s.security.wars.find((x) => x.id === c.war); return w ? `War: ${s.nations[w.a].short} against ${s.nations[w.b].short}` : 'War on Earth'; },
+    text: (s, c) => {
+      const w = s.security.wars.find((x) => x.id === c.war);
+      if (!w) return 'A war rages.';
+      const imp = warImpact(s);
+      return `Fighting continues between ${s.nations[w.a].name} and ${s.nations[w.b].name} over ${issueLabel(w.cause ?? 'border')}. ${fmtInt(w.casualties ?? 0)} people have died. The war has taken ${fmtPct(imp.launchLost)} of Earth's launch capacity out of federal use and is costing ${fmtMoney(imp.assessmentsLost)} a year in unpaid assessments. Member states demand that the UNE act. You can do more from the Member States screen at any time.`;
+    },
+    options: (s, c) => {
+      const w = s.security.wars.find((x) => x.id === c.war);
+      const info = (cmd: DiplomacyCommand) => diplomacyInfo(s, cmd).disabled ?? null;
+      const victim = w ? (w.aggressor === 'a' ? 'backB' : 'backA') : 'backA';
+      const vName = w ? s.nations[w.aggressor === 'a' ? w.b : w.a].short : '';
+      const aName = w ? s.nations[w.aggressor === 'a' ? w.a : w.b].short : '';
+      // A decision the player ignores is only acted on if the Secretariat has been told to
+      const minded = !!(s.une.delegation.events || s.une.delegation.diplomacy);
+      return [
+        { id: 'mediate', label: 'Lead peace talks', desc: 'Spend 30 political capital. Talks advance with the legitimacy of the UNE.', available: () => info({ type: 'diplo:mediateWar', warId: c.war }), effect: (s2, c2) => { diplomacyCommand(s2, { type: 'diplo:mediateWar', warId: c.war }, !!c2.auto); }, ai: minded ? 2 : 0.1 },
+        { id: 'sanctuary', label: 'Demand an orbital sanctuary', desc: 'Spend 20 political capital asking both sides to keep the war out of orbit.', available: () => info({ type: 'diplo:sanctuary', warId: c.war }), effect: (s2, c2) => { diplomacyCommand(s2, { type: 'diplo:sanctuary', warId: c.war }, !!c2.auto); }, ai: minded ? 1.2 : 0.1 },
+        { id: 'condemn', label: `Condemn ${aName} and back ${vName}`, desc: `Spend 20 political capital. ${aName} struck first. It will be furious and may leave the UNE.`, available: () => info({ type: 'diplo:stance', warId: c.war, stance: victim as 'backA' | 'backB' }), effect: (s2, c2) => { diplomacyCommand(s2, { type: 'diplo:stance', warId: c.war, stance: victim as 'backA' | 'backB' }, !!c2.auto); }, ai: minded ? 0.4 : 0.05 },
+        { id: 'stay', label: 'Stay out of it', desc: 'The UNE takes no position. Its authority erodes while the war lasts, and the Security Bloc gains support.', effect: (s2) => factionBoost(s2, 'security', 1.1), ai: 0.6 },
+      ];
+    },
   },
 ];
 

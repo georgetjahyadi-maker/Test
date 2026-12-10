@@ -12,8 +12,9 @@ import { createSettlement, addFacility, addAdults, createDesignFromTemplate, cre
 import { addHistory } from './helpers';
 import { runAssemblyElection, formGovernment, initFactionSupport } from './politics';
 import { initStats } from './stats';
+import { affinity, ensureGeo } from './geopolitics';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 // National launch capacities in the content tables are relative weights; 2048
 // sees daily fully reusable heavy launches from about a dozen spaceports.
@@ -57,7 +58,7 @@ export function createGame(seed: string): GameState {
       expenseYTD: {},
       revenueLastYear: {},
       expenseLastYear: {},
-      delegation: { logistics: true, budget: true, research: true, construction: true, expansion: false, legislation: false, events: false },
+      delegation: { logistics: true, budget: true, research: true, construction: true, expansion: false, legislation: false, events: false, diplomacy: false },
       bondsAuthorized: false,
       citizenship: 'national',
       fragmentation: 0,
@@ -156,7 +157,7 @@ export function createGame(seed: string): GameState {
         s.nations[a].relations[b] = s.nations[b].relations[a];
         continue;
       }
-      s.nations[a].relations[b] = clamp(0.3 + gaussian(s, 'init') * 0.2, -0.4, 0.8);
+      s.nations[a].relations[b] = clamp(0.3 + affinity(a, b) + gaussian(s, 'init') * 0.15, -0.8, 0.9);
     }
   }
   for (const id of nids) {
@@ -266,5 +267,7 @@ export function createGame(seed: string): GameState {
 
   initStats(s);
   addHistory(s, 'The Earth Compact is ratified', 'After decades of negotiation, the nations of Earth ratify the Earth Compact. The United Nations of Earth is established, with permanent authority over humanity\'s common interests beyond Earth.', 'constitution', 5);
+  s.customSites = [];
+  ensureGeo(s);
   return s;
 }

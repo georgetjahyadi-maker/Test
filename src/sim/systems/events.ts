@@ -127,7 +127,8 @@ export function resolveEvent(s: GameState, instanceId: string, optionId: string,
   if (why) return { ok: false, error: why };
   s.events.pending.splice(idx, 1);
   try {
-    opt.effect(s, inst.ctx);
+    // Effects can tell a choice the Secretariat made from one the player made
+    opt.effect(s, auto ? { ...inst.ctx, auto: true } : inst.ctx);
   } catch (e) {
     // effects must never crash the simulation
   }

@@ -5,13 +5,13 @@ import { mods } from './modifiers';
 import { spaceGDP, earthGDP, addHistory, known } from './helpers';
 import { BD, setExplain } from '../core/breakdown';
 import { gaussian } from '../core/rng';
+import { warGrowthHit } from './geopolitics';
 
 export function earthMonthly(s: GameState): void {
   const m = mods(s);
   const egdp = earthGDP(s);
   const sgdp = spaceGDP(s);
   const autoLevel = (s.events.flags.globalAutomation as number) ?? 1;
-  const war = s.security.wars.length > 0 ? 1 : 0;
   const shock = m.gdpShock ?? 0;
   let totalPop = 0;
   for (const id of Object.keys(s.nations).sort()) {
@@ -28,7 +28,7 @@ export function earthMonthly(s: GameState): void {
     const automation = (autoLevel - 1) * 0.0025;
     const spill = Math.min(0.01, (sgdp / Math.max(1, egdp)) * 0.04);
     const drag = -(m.gdpDrag ?? 0);
-    const warHit = war && s.security.wars.some((w) => w.a === id || w.b === id) ? -0.04 : 0;
+    const warHit = warGrowthHit(s, id);
     const g = n.baseGrowth * 0.35 + convergence + climate + automation + spill + drag + shock + warHit + gaussian(s, 'economy') * 0.002;
     n.gdpGrowth = n.gdpGrowth * 0.9 + g * 0.1;
     n.gdp *= 1 + n.gdpGrowth / 12;

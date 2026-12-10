@@ -20,15 +20,20 @@ import { grandProjectsMonthly } from './systems/projects';
 import { nationsQuarterly, corporationsQuarterly, localGovernmentsMonthly, changeNationLeader } from './ai/actors';
 import { advisorMonthly } from './ai/advisor';
 import { routineStatusMonthly } from './systems/colonies';
+import { geopoliticsMonthly } from './systems/geopolitics';
+import { registerCustomSites } from './content/sites';
 import { EVENTS } from './content/events';
+import { GEO_EVENTS } from './content/geoEvents';
 import { settlementList, earthGDP, popOf, addHistory, offworldPopulation, earthPopulation, spaceGDP } from './systems/helpers';
 import { BD, setExplain } from './core/breakdown';
 import { known } from './systems/helpers';
 
 registerEvents(EVENTS);
+registerEvents(GEO_EVENTS);
 
 export function stepDay(s: GameState): void {
   if (s.gameOver) return;
+  registerCustomSites(s.customSites);
   s.day += 1;
   logisticsDaily(s);
   legislatureDaily(s);
@@ -48,6 +53,7 @@ export function monthlyTick(s: GameState, month: number): void {
   uneMonthly(s);
   politicsMonthly(s);
   securityMonthly(s);
+  geopoliticsMonthly(s);
   dysonMonthly(s);
   grandProjectsMonthly(s);
   routineStatusMonthly(s);
