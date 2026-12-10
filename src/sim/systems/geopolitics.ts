@@ -6,9 +6,21 @@ import { rand, chance, gaussian, pick } from '../core/rng';
 import { addHistory, addAlert, debit, known } from './helpers';
 import { worldGrid, WORLD_W, WORLD_H, NATION_ORDER } from '../content/worldmap';
 import { BD, setExplain } from '../core/breakdown';
-import { NATION } from '../content/actors';
+import { NATION, NATIONS } from '../content/actors';
 
 const YEAR = 365.25;
+
+// The chances of a new pact and of a new dispute were set when fifteen delegations sat in the
+// Chamber. With more of them, each state's share is smaller, so that a century holds about as
+// many as it did.
+const CROWDING = 15 / NATIONS.length;
+// Trouble at home is thinned by less than that. Most governments fall to a second blow before
+// they have recovered from the first, so spreading the same crises over more states would
+// leave almost none of them in danger. Each state sees somewhat fewer crises and populist
+// waves, and a shaken government is somewhat easier to bring down, which keeps the coups and
+// revolutions of a century about where they were.
+const UNREST = Math.sqrt(CROWDING);
+const FRAGILITY = 1 / UNREST;
 
 // ---------------------------------------------------------------------------
 // Governments
@@ -39,7 +51,14 @@ export const GOVERNMENT: Record<GovernmentType, GovernmentDef> = {
 const INITIAL_GOV: Record<string, GovernmentType> = {
   usa: 'democracy', eu: 'union', chn: 'oneParty', ind: 'democracy', jpn: 'democracy', rus: 'autocracy', bra: 'democracy', idn: 'democracy',
   afu: 'union', kor: 'democracy', gbr: 'democracy', mec: 'monarchy', lac: 'union', apg: 'union', oms: 'union',
+  can: 'democracy', aus: 'democracy', tur: 'democracy', ukr: 'democracy', kaz: 'autocracy', mex: 'democracy', arg: 'democracy',
+  sau: 'monarchy', irn: 'autocracy', egy: 'autocracy', nga: 'democracy', zaf: 'democracy', pak: 'democracy',
 };
+
+/** How a state is governed when a campaign begins. */
+export function initialGovernment(id: string): GovernmentType {
+  return INITIAL_GOV[id] ?? 'democracy';
+}
 
 const OPEN = new Set<GovernmentType>(['democracy', 'union', 'technocracy', 'transitional']);
 const CLOSED = new Set<GovernmentType>(['oneParty', 'autocracy', 'junta', 'monarchy']);
@@ -51,18 +70,32 @@ export function governmentOf(n: Nation): GovernmentType {
 // Long-standing friendships and rivalries that relations drift back toward
 const AFFINITY_LIST: [string, string, number][] = [
   ['usa', 'gbr', 0.35], ['usa', 'jpn', 0.3], ['usa', 'kor', 0.3], ['usa', 'eu', 0.25], ['eu', 'gbr', 0.25], ['jpn', 'kor', 0.1], ['bra', 'lac', 0.3],
-  ['idn', 'apg', 0.2], ['afu', 'eu', 0.05], ['ind', 'rus', 0.1], ['chn', 'rus', 0.15], ['ind', 'jpn', 0.15], ['eu', 'oms', 0.2], ['usa', 'oms', 0.15],
+  ['idn', 'apg', 0.2], ['afu', 'eu', 0.05], ['ind', 'rus', 0.1], ['chn', 'rus', 0.15], ['ind', 'jpn', 0.15], ['eu', 'oms', 0.2], ['usa', 'oms', 0.1],
   ['usa', 'chn', -0.45], ['usa', 'rus', -0.45], ['eu', 'rus', -0.45], ['chn', 'jpn', -0.3], ['chn', 'ind', -0.35], ['chn', 'kor', -0.1],
-  ['rus', 'gbr', -0.35], ['ind', 'apg', -0.15], ['chn', 'apg', -0.2], ['rus', 'oms', -0.35], ['mec', 'oms', -0.1], ['lac', 'usa', -0.05], ['rus', 'jpn', -0.2], ['mec', 'ind', -0.05],
+  ['rus', 'gbr', -0.35], ['ind', 'apg', -0.05], ['chn', 'apg', -0.2], ['rus', 'oms', -0.1], ['lac', 'usa', -0.05], ['rus', 'jpn', -0.2], ['mec', 'ind', -0.05],
+  // States with seats of their own
+  ['can', 'usa', 0.35], ['can', 'gbr', 0.25], ['can', 'eu', 0.2], ['aus', 'usa', 0.3], ['aus', 'gbr', 0.3], ['aus', 'jpn', 0.15], ['aus', 'can', 0.15],
+  ['ukr', 'eu', 0.3], ['ukr', 'usa', 0.15], ['ukr', 'gbr', 0.15], ['ukr', 'can', 0.1], ['kaz', 'rus', 0.1], ['kaz', 'oms', 0.1], ['kaz', 'chn', 0.05], ['kaz', 'tur', 0.1],
+  ['mex', 'usa', 0.1], ['lac', 'mex', 0.25], ['arg', 'lac', 0.2], ['arg', 'bra', 0.15], ['arg', 'mex', 0.1], ['mec', 'sau', 0.25], ['sau', 'usa', 0.1], ['egy', 'sau', 0.15],
+  ['pak', 'sau', 0.15], ['egy', 'mec', 0.1], ['afu', 'nga', 0.2], ['afu', 'zaf', 0.2], ['nga', 'zaf', 0.05], ['chn', 'pak', 0.3], ['pak', 'tur', 0.15], ['irn', 'rus', 0.15],
+  ['chn', 'irn', 0.1], ['eu', 'tur', 0.05],
+  ['rus', 'ukr', -0.3], ['ind', 'pak', -0.3], ['irn', 'sau', -0.25], ['irn', 'usa', -0.3], ['irn', 'mec', -0.15], ['rus', 'tur', -0.1], ['irn', 'tur', -0.1],
+  ['mec', 'tur', -0.1], ['aus', 'chn', -0.15], ['can', 'rus', -0.1], ['arg', 'gbr', -0.2], ['afu', 'egy', -0.05], ['apg', 'pak', -0.1], ['egy', 'tur', -0.1],
 ];
-const AFFINITY: Record<string, number> = {};
-for (const [a, b, v] of AFFINITY_LIST) AFFINITY[a < b ? `${a}|${b}` : `${b}|${a}`] = v;
-
-export function affinity(a: string, b: string): number {
-  return AFFINITY[a < b ? `${a}|${b}` : `${b}|${a}`] ?? 0;
+const AFFINITY: Record<string, Record<string, number>> = {};
+for (const [a, b, v] of AFFINITY_LIST) {
+  (AFFINITY[a] ??= {})[b] = v;
+  (AFFINITY[b] ??= {})[a] = v;
 }
 
-const INITIAL_PACTS: [string, string][] = [['gbr', 'usa'], ['jpn', 'usa'], ['kor', 'usa'], ['eu', 'gbr'], ['bra', 'lac']];
+export function affinity(a: string, b: string): number {
+  return AFFINITY[a]?.[b] ?? 0;
+}
+
+export const INITIAL_PACTS: [string, string][] = [
+  ['gbr', 'usa'], ['jpn', 'usa'], ['kor', 'usa'], ['eu', 'gbr'], ['bra', 'lac'],
+  ['can', 'usa'], ['aus', 'gbr'], ['mec', 'sau'], ['kaz', 'rus'], ['chn', 'pak'],
+];
 
 // ---------------------------------------------------------------------------
 // Geography
@@ -328,6 +361,11 @@ function domesticCrisis(s: GameState, n: Nation): void {
   addAlert(s, 'warn', `${c.title(n)}. Development aid or a state visit would steady it; left alone, the government may fall.`, n.id);
 }
 
+/** When a government falls, how likely the army is to be the one that takes its place. */
+function coupChance(n: Nation): number {
+  return 0.65 * clamp(n.military / 10, 0.5, 1);
+}
+
 function governmentsMonthly(s: GameState): void {
   for (const id of Object.keys(s.nations).sort()) {
     const n = s.nations[id];
@@ -336,14 +374,14 @@ function governmentsMonthly(s: GameState): void {
     const bloc = n.states > 1;
     const open: GovernmentType = bloc ? 'union' : 'democracy';
     // Trouble at home: every state has a bad year now and then
-    if (rand(s, 'geo') < 0.0028 * (1 + s.earth.climateStress) * (g === 'transitional' ? 2 : 1) * (1 + (n.warExhaustion ?? 0) * 2)) domesticCrisis(s, n);
+    if (rand(s, 'geo') < 0.0028 * UNREST * (1 + s.earth.climateStress) * (g === 'transitional' ? 2 : 1) * (1 + (n.warExhaustion ?? 0) * 2)) domesticCrisis(s, n);
     const r = rand(s, 'geo');
     const votes = g === 'democracy' || g === 'union' || g === 'technocracy';
     const angry = n.grievances > 0.25 || n.unemployment > 0.13 || n.publicOpinion < 0.36;
-    if (n.stability < 0.46 && g !== 'junta' && g !== 'transitional' && yrs > 1 && r < (0.012 + (0.46 - n.stability) * 0.12) * (votes ? 0.3 : 1)) {
-      if (n.military >= 20 && rand(s, 'geo') < 0.6) setGovernment(s, n, 'junta', 'coup');
+    if (n.stability < 0.46 && g !== 'junta' && g !== 'transitional' && yrs > 1 && r < (0.012 + (0.46 - n.stability) * 0.12) * FRAGILITY * (votes ? 0.3 : 1)) {
+      if (rand(s, 'geo') < coupChance(n)) setGovernment(s, n, 'junta', 'coup');
       else setGovernment(s, n, 'transitional', 'revolution');
-    } else if (votes && yrs > 4 && angry && r < 0.009) {
+    } else if (votes && yrs > 4 && angry && r < 0.009 * UNREST) {
       setGovernment(s, n, 'populist', 'populist');
     } else if (g === 'populist' && yrs > 3 && r < 0.016) {
       if (n.stability < 0.5 && rand(s, 'geo') < 0.3) setGovernment(s, n, 'autocracy', 'strongman');
@@ -418,7 +456,7 @@ function pactsMonthly(s: GameState): void {
       const a = ids[i], b = ids[j];
       if (rel(s, a, b) < 0.64 || hasPact(s, a, b)) continue;
       if (pactPartners(s, a).length >= 3 || pactPartners(s, b).length >= 3) continue;
-      if (!chance(s, 'geo', 0.012)) continue;
+      if (!chance(s, 'geo', 0.012 * CROWDING)) continue;
       sec.pacts.push({ a, b, since: s.day });
       addHistory(s, `${s.nations[a].short} and ${s.nations[b].short} sign a defence pact`, `${s.nations[a].name} and ${s.nations[b].name} promise to come to each other's aid if attacked.`, 'politics', 2, [a, b]);
     }
@@ -455,8 +493,19 @@ function inContact(s: GameState, a: string, b: string): number {
   if (areNeighbours(a, b)) return 1;
   const ma = s.nations[a].military, mb = s.nations[b].military;
   if (ma >= 50 && mb >= 50) return 0.8;
-  if (ma >= 50 || mb >= 50) return 0.35;
-  return 0.1;
+  // A great power reaches across the world, but it picks its quarrels with states that count
+  if (ma >= 50 || mb >= 50) return Math.min(ma, mb) >= 12 ? 0.35 : 0.12;
+  return 0.04;
+}
+
+/**
+ * How much of its old chance of a quarrel a pair keeps. The pairs that have multiplied are the
+ * ones with a lesser state in them, so those give up the most. The rivalries of the great
+ * powers give up the least: they still drive most of the world's wars, and its nuclear risk.
+ */
+function crowding(s: GameState, a: string, b: string): number {
+  const great = (s.nations[a].military >= 50 ? 1 : 0) + (s.nations[b].military >= 50 ? 1 : 0);
+  return CROWDING ** (great === 2 ? 0.5 : great === 1 ? 0.8 : 2);
 }
 
 function aggression(s: GameState, a: string, b: string): number {
@@ -492,7 +541,7 @@ function disputesMonthly(s: GameState): void {
         const a = ids[i], b = ids[j];
         const r = rel(s, a, b);
         if (r > 0.45 || hasPact(s, a, b) || disputeBetween(s, a, b) || atWar(s, a, b)) continue;
-        const p = 0.004 * clamp((0.5 - r) / 0.5, 0.05, 1.5) * inContact(s, a, b) * aggression(s, a, b) * (0.5 + s.security.tension);
+        const p = 0.004 * crowding(s, a, b) * clamp((0.5 - r) / 0.5, 0.05, 1.5) * inContact(s, a, b) * aggression(s, a, b) * (0.5 + s.security.tension);
         if (rand(s, 'geo') < p && sec.disputes!.length < 3) openDispute(s, a, b);
       }
     }

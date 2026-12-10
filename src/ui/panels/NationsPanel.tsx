@@ -15,7 +15,7 @@ import {
   GOVERNMENT, governmentOf, diplomacyInfo, warImpact, warRole, warsOf, warOdds, sideA, sideB, isSanctioned, hasPact, pactPartners,
   issueLabel, relationWord, PEACEKEEPING_COST, type DiplomacyCommand,
 } from '../../sim/systems/geopolitics';
-import { drawWorld, xyToLonLat, WORLD_MODES, GOV_COLOR, type WorldMode, type MapRect } from '../../render/worldMap';
+import { drawWorld, xyToLonLat, nationColors, WORLD_MODES, GOV_COLOR, type WorldMode, type MapRect } from '../../render/worldMap';
 import type { GameState, Nation, War, Dispute } from '../../sim/types';
 
 type Tab = 'state' | 'conflicts' | 'delegations' | 'history';
@@ -163,6 +163,7 @@ function WorldMap({ s, selected, onSelect }: { s: GameState; selected: string; o
 
   const tn = tip ? s.nations[tip.id] : null;
   return (
+    <>
     <div className="worldmap" ref={wrap}>
       <canvas ref={canvasRef} />
       <div className="map-modes">
@@ -185,6 +186,26 @@ function WorldMap({ s, selected, onSelect }: { s: GameState; selected: string; o
         </div>
       )}
     </div>
+    <WorldKey s={s} mode={mode} selected={selected} onSelect={onSelect} />
+    </>
+  );
+}
+
+/** Every delegation in the colour it has on the map, so that small states can be found and picked. */
+function WorldKey({ s, mode, selected, onSelect }: { s: GameState; mode: WorldMode; selected: string; onSelect: (id: string) => void }) {
+  const colors = nationColors(s, mode, selected);
+  const list = Object.values(s.nations).sort((a, b) => (a.short < b.short ? -1 : 1));
+  return (
+    <div className="world-key">
+      {list.map((x) => {
+        const c = colors[x.id] ?? [136, 136, 136];
+        return (
+          <button key={x.id} className={x.id === selected ? 'on' : ''} style={{ opacity: x.member ? 1 : 0.55 }} title={`${x.name}${x.member ? '' : ' (withdrawn from the UNE)'}`} onClick={() => onSelect(x.id)}>
+            <i style={{ background: `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})` }} />{x.short}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -200,7 +221,7 @@ function WorldLegend({ s, mode, selected }: { s: GameState; mode: WorldMode; sel
   else if (mode === 'relations') {
     items = [['Hostile', '#dc3c37'], ['Indifferent', '#78808c'], ['Close', '#4696ff']];
     note = `How others see ${s.nations[selected]?.short ?? 'the selected state'}`;
-  } else note = 'Each colour is a state or bloc. Hatched states have left the UNE.';
+  } else note = 'Each colour is a state or bloc, named in the key under the map. Hatched states have left the UNE.';
   return (
     <div className="map-legend">
       {note && <div className="tiny muted" style={{ marginBottom: 4 }}>{note}</div>}
@@ -361,6 +382,7 @@ function StateTab({ s, n, onSelect }: { s: GameState; n: Nation; onSelect: (id: 
               })}
             </div>
           )}
+          <div className="scroll rel-list">
           <table className="t">
             <tbody>
               {others.map((x) => {
@@ -383,6 +405,7 @@ function StateTab({ s, n, onSelect }: { s: GameState; n: Nation; onSelect: (id: 
               })}
             </tbody>
           </table>
+          </div>
         </Panel>
       </div>
       <div className="grid g2" style={{ marginTop: 12 }}>
@@ -611,6 +634,7 @@ function HistoryTab({ s, onSelect }: { s: GameState; onSelect: (id: string) => v
     <div className="grid g2">
       <Panel title="Defence pacts" accent="politics">
         {pacts.length === 0 && <div className="small muted">No state has bound itself to defend another.</div>}
+        <div className="scroll rel-list">
         <table className="t">
           <tbody>
             {pacts.map((p) => (
@@ -621,6 +645,7 @@ function HistoryTab({ s, onSelect }: { s: GameState; onSelect: (id: string) => v
             ))}
           </tbody>
         </table>
+        </div>
         <div className="tiny muted" style={{ marginTop: 6 }}>Allies join each other's wars. Pacts form between states on good terms and lapse when relations sour.</div>
       </Panel>
       <Panel title="Past wars" accent="security">

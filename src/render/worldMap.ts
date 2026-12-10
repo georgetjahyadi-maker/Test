@@ -1,7 +1,7 @@
 // The political map of Earth: member states, their governments and loyalties,
 // and the wars, disputes and alliances between them.
 import type { GameState, Nation } from '../sim/types';
-import { worldGrid, WORLD_W, WORLD_H, NATION_ORDER, CAPITAL, MAP_LABEL, SPACEPORTS } from '../sim/content/worldmap';
+import { worldGrid, WORLD_W, WORLD_H, NATION_ORDER, CAPITAL, MAP_LABEL, SPACEPORTS, nationCells } from '../sim/content/worldmap';
 import { governmentOf, warRole, isSanctioned, sideA, sideB } from '../sim/systems/geopolitics';
 import { fbm3 } from '../sim/core/noise';
 import { hex, type RGB, makeCanvas, ctx2d } from './pixel';
@@ -221,6 +221,17 @@ export interface WorldOverlay {
   labels: boolean;
 }
 
+let LABEL_ORDER: string[] | null = null;
+
+/** States from the largest territory to the smallest. */
+function labelOrder(): string[] {
+  if (!LABEL_ORDER) {
+    const cells = nationCells();
+    LABEL_ORDER = [...NATION_ORDER].sort((a, b) => (cells[b] ?? 0) - (cells[a] ?? 0) || (a < b ? -1 : 1));
+  }
+  return LABEL_ORDER;
+}
+
 let buffer: HTMLCanvasElement | null = null;
 let bufferKey = '';
 
@@ -378,10 +389,17 @@ export function drawWorld(
     g.font = `700 ${fs}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    for (const id of NATION_ORDER) {
+    // The selected state is always named, then the largest; a name that would run into one
+    // already written is left out, so a small map names fewer states and stays legible
+    const placed: [number, number, number, number][] = [];
+    const first = [selected, hover].filter((id): id is string => !!id);
+    for (const id of [...first, ...labelOrder().filter((k) => !first.includes(k))]) {
       const n = s.nations[id];
       if (!n || !MAP_LABEL[id]) continue;
       const [x, y] = lonLatToXY(r, MAP_LABEL[id][0], MAP_LABEL[id][1]);
+      const hw = g.measureText(n.short).width / 2 + 2, hh = fs / 2 + 1;
+      if (placed.some((b) => x - hw < b[2] && x + hw > b[0] && y - hh < b[3] && y + hh > b[1])) continue;
+      placed.push([x - hw, y - hh, x + hw, y + hh]);
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(5,8,13,0.85)';
       g.strokeText(n.short, x, y);

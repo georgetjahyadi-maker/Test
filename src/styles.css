@@ -258,6 +258,12 @@ table.t tr.sel td { background: #12233a; }
 .worldmap { position: relative; width: 100%; aspect-ratio: 2 / 1; max-height: 66vh; background: #060a12; overflow: hidden; }
 .worldmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .worldmap .map-legend { max-width: 250px; }
+.world-key { display: flex; flex-wrap: wrap; gap: 2px 3px; padding: 6px 8px; border-top: 1px solid var(--border); }
+.world-key button { display: inline-flex; align-items: center; gap: 4px; background: none; border: 1px solid transparent; color: #c3cdd8; font: inherit; font-size: 10.5px; padding: 1px 5px; cursor: pointer; }
+.world-key button:hover { background: #101b29; }
+.world-key button.on { border-color: var(--c-politics); color: #fff; }
+.world-key button i { width: 9px; height: 9px; display: inline-block; }
+.rel-list { max-height: 452px; }
 .map-tip { position: absolute; z-index: 3; pointer-events: none; background: rgba(8, 12, 18, 0.94); border: 1px solid var(--border-strong); padding: 6px 8px; width: 200px; }
 .conflict-line { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 12px; cursor: pointer; }
 .conflict-line:last-child { border-bottom: none; }

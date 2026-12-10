@@ -93,7 +93,7 @@ runtime and the save size.
 - **Population.** Age bands, births, deaths, migration, radiation, low-gravity health,
   education, wellbeing and local identity for every settlement.
 - **Politics.** The Assembly of Humanity and the Chamber of Nations with whipped votes on
-  58 laws and amendments, 15 factions, 15 member blocs, elections, legitimacy and
+  58 laws and amendments, 15 factions, 28 delegations, elections, legitimacy and
   federalism. Colonies move from outpost to territory, self-government, commonwealth,
   full membership or independence.
 - **Actors.** Nations, 7 corporations and colonial governments plan, invest, found
@@ -101,8 +101,14 @@ runtime and the save size.
   player delegates.
 - **Research.** 97 technologies in tiers, funded by the UNE, member states, corporations,
   settlement laboratories and, late on, swarm computing.
-- **Geopolitics.** A world map of the 15 member states and blocs with map modes for
-  politics, conflict, government, UNE support, stability and relations. Each state has a
+- **Geopolitics.** A world map of the 28 delegations with map modes for politics,
+  conflict, government, UNE support, stability and relations. Twenty-two are single
+  states (the United States, China, India, Japan, Russia, Brazil, Indonesia, Korea, the
+  United Kingdom, Canada, Australia, Türkiye, Ukraine, Kazakhstan, Mexico, Argentina,
+  Saudi Arabia, Iran, Egypt, Nigeria, South Africa and Pakistan). The European Union
+  and five regional blocs (the African Union, the Middle East Council, the Latin
+  American and Caribbean Community, the Asia-Pacific Group and Other Member States) sit
+  for everyone else. Each state has a
   government (democracy, union, one-party state, autocracy, monarchy, junta, populist,
   technocracy or transitional) that can fall to coups, revolutions, populist waves and
   reform. Relations drift with ideology, alliances and grievances. Quarrels become

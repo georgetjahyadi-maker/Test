@@ -4,6 +4,7 @@ import { SAVE_VERSION } from './systems/init';
 import { invalidateModifiers } from './systems/modifiers';
 import { resetLogisticsRuntime } from './systems/logistics';
 import { ensureGeo } from './systems/geopolitics';
+import { seatCarvedStates } from './systems/enlargement';
 import { registerCustomSites } from './content/sites';
 
 export function serialize(s: GameState): string {
@@ -18,6 +19,11 @@ const MIGRATIONS: Record<number, Migration> = {
   1: (raw) => {
     raw.customSites ??= [];
     if (raw.security && raw.nations && raw.une?.delegation) ensureGeo(raw as GameState);
+    return raw;
+  },
+  // 2 → 3: thirteen states leave their regional blocs and sit as delegations of their own
+  2: (raw) => {
+    if (raw.security && raw.nations && raw.une?.delegation && raw.factions && raw.characters) seatCarvedStates(raw as GameState);
     return raw;
   },
 };

@@ -105,6 +105,7 @@ function Overview() {
         <div className="tiny muted">★ governing coalition. Seats are apportioned by population^0.7, so small states keep a meaningful voice.</div>
       </Panel>
       <Panel title={s.une.upperHouse} accent="politics" right={<span className="muted small">{totalStates} member states</span>}>
+        <div className="scroll rel-list">
         <table className="t">
           <thead><tr><th>Delegation</th><th className="n">States</th><th className="n">Population</th><th>UNE support</th></tr></thead>
           <tbody>
@@ -118,6 +119,7 @@ function Overview() {
             ))}
           </tbody>
         </table>
+        </div>
         <div className="tiny muted" style={{ marginTop: 4 }}>Qualified majority: 55% of states and 65% of population. Supermajority: two-thirds of states and 60% of population.</div>
       </Panel>
     </div>
@@ -161,6 +163,7 @@ function BillCard({ b }: { b: Bill }) {
         <div className="grid g2">
           <div>
             <div className="tiny muted" style={{ marginBottom: 4 }}>DELEGATIONS — lobby (8 PC) or pledge development funds</div>
+            <div className="scroll rel-list">
             <table className="t">
               <tbody>
                 {Object.keys(t.byNation).sort((a, c) => t.byNation[a] - t.byNation[c]).map((id) => {
@@ -180,6 +183,7 @@ function BillCard({ b }: { b: Bill }) {
                 })}
               </tbody>
             </table>
+            </div>
             <div className="row tiny" style={{ marginTop: 4 }}>Pledge size <NumberInput value={pledgeAmt} min={0.5} step={0.5} onChange={setPledgeAmt} width={60} /> B cr</div>
           </div>
           <div>

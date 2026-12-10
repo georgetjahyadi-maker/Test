@@ -275,7 +275,7 @@ describe('save migration', () => {
     for (const n of Object.values<any>(raw.nations)) for (const k of ['government', 'governmentSince', 'warExhaustion', 'diplomacy', 'refugees']) delete n[k];
     delete raw.une.delegation.diplomacy;
     const m = deserialize(JSON.stringify(raw));
-    expect(m.version).toBe(2);
+    expect(m.version).toBe(3);
     expect(m.customSites).toEqual([]);
     expect(Array.isArray(m.security.disputes)).toBe(true);
     expect(Array.isArray(m.security.pacts)).toBe(true);

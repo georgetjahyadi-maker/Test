@@ -14,7 +14,7 @@ import { runAssemblyElection, formGovernment, initFactionSupport } from './polit
 import { initStats } from './stats';
 import { affinity, ensureGeo } from './geopolitics';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 // National launch capacities in the content tables are relative weights; 2048
 // sees daily fully reusable heavy launches from about a dozen spaceports.
@@ -209,7 +209,7 @@ export function createGame(seed: string): GameState {
   leo.stock = { oxygen: 40, water: 300, food: 60, supplies: 30, propellant: 3000, hydrogen: 100, argon: 100 };
   leo.flags.earthHub = true;
 
-  const gw = createSettlement(s, 'luna_gateway', 'Lunar Gateway', 'une', { une: 0.4, usa: 0.3, eu: 0.1, jpn: 0.1, oms: 0.1 }, 'outpost');
+  const gw = createSettlement(s, 'luna_gateway', 'Lunar Gateway', 'une', { une: 0.4, usa: 0.3, eu: 0.1, jpn: 0.1, can: 0.1 }, 'outpost');
   addAdults(gw.pop, 6);
   addFacility(gw, 'orbitalStation', 'une', 1, 0);
   addFacility(gw, 'lifeSupport', 'une', 1, 0);

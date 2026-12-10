@@ -14,6 +14,7 @@ import { clamp } from '../core/util';
 import { dayFromCivil, formatDate } from '../core/time';
 import { SITE } from './sites';
 import { LAW } from './laws';
+import { CARVED_FROM } from './actors';
 import { diplomacyCommand, diplomacyInfo, warImpact, issueLabel, type DiplomacyCommand } from '../systems/geopolitics';
 import { FACILITY } from './facilities';
 
@@ -35,6 +36,12 @@ const legit = (s: GameState, d: number) => {
 const nationSupport = (s: GameState, id: string, d: number) => {
   const n = s.nations[id];
   if (n) n.uneSupport = clamp(n.uneSupport + d, 0, 1);
+};
+
+/** A regional bloc together with the states of its region that sit for themselves. */
+const regionSupport = (s: GameState, bloc: string, d: number) => {
+  nationSupport(s, bloc, d);
+  for (const id of Object.keys(CARVED_FROM).sort()) if (CARVED_FROM[id] === bloc) nationSupport(s, id, d);
 };
 
 const factionBoost = (s: GameState, f: string, mult: number) => {
@@ -60,9 +67,9 @@ export const EVENTS: EventDef[] = [
     title: () => 'The Shackleton Ice Claim',
     text: () => `The Selenic Mining Consortium announces that its prospecting rovers have confirmed commercially extractable water ice in the permanently shadowed craters beneath Shackleton Rim. Lunar ice means water, oxygen and rocket propellant, which is everything that makes the Moon cheap to live on.\n\nWithin hours the United States and China both assert preferential access for their stations. The Solar Development Authority argues that strategic lunar volatiles should be managed as common infrastructure. Developing states want royalties shared with all of humanity. Investors want property rights.\n\nThe Compact gives the UNE exclusive authority over extraterrestrial claims. How will it use it?`,
     options: () => [
-      { id: 'heritage', label: 'Declare lunar ice a common heritage resource', desc: 'Introduces the Common Heritage Resource Regime: high royalties and managed access. Developing states and Federalists approve. Corporations invest less.', effect: (s) => { bill(s, 'common_heritage'); nationSupport(s, 'afu', 0.05); nationSupport(s, 'lac', 0.05); const c = s.corporations.selenic; if (c) c.reputation -= 0.05; }, ai: 1.2 },
+      { id: 'heritage', label: 'Declare lunar ice a common heritage resource', desc: 'Introduces the Common Heritage Resource Regime: high royalties and managed access. Developing states and Federalists approve. Corporations invest less.', effect: (s) => { bill(s, 'common_heritage'); regionSupport(s, 'afu', 0.05); regionSupport(s, 'lac', 0.05); const c = s.corporations.selenic; if (c) c.reputation -= 0.05; }, ai: 1.2 },
       { id: 'license', label: 'Grant Selenic a licensed concession with royalties', desc: 'Selenic builds the first ice mine at Shackleton. A Space Resource Royalty bill is introduced.', effect: (s) => { const sh = find(s, (st) => st.siteId === 'luna_shackleton'); if (sh) { queueConstruction(s, sh, 'iceMine', 'selenic', 1); debit(s, 'selenic', FACILITY.iceMine.buildCost, 'Construction'); sh.sponsors.selenic = (sh.sponsors.selenic ?? 0) + 0.05; } bill(s, 'resource_royalties'); }, ai: 1.6 },
-      { id: 'property', label: 'Recognize extraction property rights', desc: 'Introduces the Extraction Property Rights Act. Investment surges, and so does resentment from states that cannot yet reach the Moon.', effect: (s) => { bill(s, 'property_rights'); nationSupport(s, 'afu', -0.06); nationSupport(s, 'lac', -0.05); nationSupport(s, 'usa', 0.04); } },
+      { id: 'property', label: 'Recognize extraction property rights', desc: 'Introduces the Extraction Property Rights Act. Investment surges, and so does resentment from states that cannot yet reach the Moon.', effect: (s) => { bill(s, 'property_rights'); regionSupport(s, 'afu', -0.06); regionSupport(s, 'lac', -0.05); nationSupport(s, 'usa', 0.04); } },
       { id: 'national', label: 'Divide access between national programs', desc: 'The US and Chinese stations each receive ice concessions. The major powers are satisfied, but federal authority looks weak.', effect: (s) => { const sh = find(s, (st) => st.siteId === 'luna_shackleton'); const gh = find(s, (st) => st.siteId === 'luna_malapert'); if (sh) queueConstruction(s, sh, 'iceMine', 'usa', 1); if (gh) queueConstruction(s, gh, 'iceMine', 'chn', 1); nationSupport(s, 'usa', 0.06); nationSupport(s, 'chn', 0.06); legit(s, -0.03); factionBoost(s, 'sovereigntists', 1.08); } },
     ],
   },
@@ -469,7 +476,7 @@ export const EVENTS: EventDef[] = [
     text: () => 'Asteroid platinum is flooding Earth\'s markets. Prices have collapsed by two-thirds, mining economies on Earth are in crisis, and the business case for asteroid mining has turned upside down.',
     options: () => [
       { id: 'adjust', label: 'Let the market adjust', desc: 'Cheap catalysts transform Earth industry.', effect: (s) => addTempMod(s, 'gdpShock', 0.002, 1825), ai: 2 },
-      { id: 'support', label: 'Compensate affected mining regions', desc: 'A 10B cr adjustment fund.', effect: (s) => { debit(s, 'une', 1e10, 'Programs'); nationSupport(s, 'afu', 0.04); nationSupport(s, 'lac', 0.03); } },
+      { id: 'support', label: 'Compensate affected mining regions', desc: 'A 10B cr adjustment fund.', effect: (s) => { debit(s, 'une', 1e10, 'Programs'); regionSupport(s, 'afu', 0.04); regionSupport(s, 'lac', 0.03); } },
     ],
   },
   // ------------------------------------------------------------ Technology & society
