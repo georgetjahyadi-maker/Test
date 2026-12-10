@@ -288,6 +288,8 @@ export function suggestFacilities(s: GameState, st: Settlement, actor: string): 
   const { backlog, rate } = constructionBacklog(s, st);
   let list = backlog > Math.max(80, rate * 8) ? out.filter((x) => x.priority >= 8) : out;
   // Fix power first: no new power-hungry industry while the grid is short
+  // Nor staffed industry where every hand is already spoken for
+  if (st.jobs > st.workforce * 1.2) list = list.filter((x) => x.priority >= 8 || facilityJobs(FACILITY[x.type]) <= 0.5 || !!FACILITY[x.type]?.housing);
   if (st.energy.ratio < 0.9) list = list.filter((x) => x.priority >= 8 || (FACILITY[x.type]?.power ?? 0) <= 0.1 || !!FACILITY[x.type]?.gen);
   return list;
 }
@@ -337,7 +339,14 @@ export function inputsAvailable(s: GameState, st: Settlement, type: string, coun
   const def = FACILITY[type];
   if (!def?.recipe || st.flags.earthHub) return true;
   // Farms, life support and liquefaction plants have their small inputs shipped in
-  if (def.category === 'food' || def.category === 'lifeSupport' || type === 'loxPlant') return true;
+  if (def.category === 'food' || def.category === 'lifeSupport') return true;
+  // Liquefaction needs oxygen made on the spot; only its hydrogen is shipped in
+  if (type === 'loxPlant') {
+    let used = 0;
+    for (const f of st.facilities) if (f.type === 'loxPlant') used += (f.count * def.recipe.in.oxygen) / 12;
+    for (const c of st.construction) if (c.type === 'loxPlant') used += (c.count * def.recipe.in.oxygen) / 12;
+    return (st.production.oxygen ?? 0) - used >= (count * def.recipe.in.oxygen) / 12;
+  }
   const m = s.markets[regionOf(st)];
   for (const g in def.recipe.in) {
     const need = def.recipe.in[g] * count;

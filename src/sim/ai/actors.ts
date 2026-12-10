@@ -1,7 +1,7 @@
 // AI for member states, corporations and self-governing settlements.
 import type { GameState, Settlement } from '../types';
 import { SITE, SITES } from '../content/sites';
-import { FACILITY } from '../content/facilities';
+import { FACILITY, facilityJobs } from '../content/facilities';
 import { clamp } from '../core/util';
 import { rand, chance, gaussian, pick } from '../core/rng';
 import { mod } from '../systems/modifiers';
@@ -114,6 +114,7 @@ export function corporationsQuarterly(s: GameState): void {
       for (const f of focusTypes(c.focus)) {
         if (!canBuild(s, st, id, f)) continue;
         if (!inputsAvailable(s, st, f)) continue;
+        if (facilityJobs(FACILITY[f]) > 0 && st.jobs > st.workforce * 1.2) continue;
         if (st.energy.ratio < 0.9 && (FACILITY[f]?.power ?? 0) > 0.1 && !FACILITY[f]?.gen) continue;
         // A plant that would swamp the local grid waits until someone builds the power for it
         if (!FACILITY[f]?.gen && (FACILITY[f]?.power ?? 0) > Math.max(2, (st.energy.gen - st.energy.demand) * 0.8)) continue;

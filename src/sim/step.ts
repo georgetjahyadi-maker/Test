@@ -19,6 +19,7 @@ import { charactersAnnual } from './systems/characters';
 import { grandProjectsMonthly } from './systems/projects';
 import { nationsQuarterly, corporationsQuarterly, localGovernmentsMonthly, changeNationLeader } from './ai/actors';
 import { advisorMonthly } from './ai/advisor';
+import { routineStatusMonthly } from './systems/colonies';
 import { EVENTS } from './content/events';
 import { settlementList, earthGDP, popOf, addHistory, offworldPopulation, earthPopulation, spaceGDP } from './systems/helpers';
 import { BD, setExplain } from './core/breakdown';
@@ -49,6 +50,7 @@ export function monthlyTick(s: GameState, month: number): void {
   securityMonthly(s);
   dysonMonthly(s);
   grandProjectsMonthly(s);
+  routineStatusMonthly(s);
   localGovernmentsMonthly(s);
   advisorMonthly(s);
   eventsMonthly(s);

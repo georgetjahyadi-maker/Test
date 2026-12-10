@@ -87,6 +87,23 @@ export function foundingPlan(s: GameState, siteId: string, actor: string): Found
       crewExtra += facilityJobs(FACILITY[p.type]) * p.count;
     }
   }
+  // The crew must be able to staff everything it lands with, and have somewhere to live.
+  // Beyond the Moon a base also grows its own food from the first day: resupply takes years.
+  const farSite = site.region !== 'earthOrbit' && site.region !== 'luna';
+  const jobsOf = () => pkg.reduce((a, p) => a + facilityJobs(FACILITY[p.type]) * p.count, 0);
+  const minCrew = (site.kind === 'orbital' ? 6 : 8) + Math.ceil(crewExtra);
+  const farm = pkg.find((p) => p.type === 'greenhouse');
+  if (farSite && farm) {
+    for (let i = 0; i < 3; i++) farm.count = Math.max(farm.count, Math.ceil((Math.max(minCrew, Math.ceil(jobsOf() / 0.8)) * 1.2) / 50));
+  }
+  const crewNeeded = Math.max(minCrew, Math.ceil(jobsOf() / 0.8));
+  const hab = pkg.find((p) => (FACILITY[p.type].housing ?? 0) > 0);
+  if (hab) {
+    const per = FACILITY[hab.type].housing!;
+    let housed = 0;
+    for (const p of pkg) housed += (FACILITY[p.type].housing ?? 0) * p.count;
+    if (housed < crewNeeded) hab.count += Math.ceil((crewNeeded - housed) / per);
+  }
   let mass = 0, cost = 0;
   for (const p of pkg) {
     const def = FACILITY[p.type];
@@ -98,7 +115,7 @@ export function foundingPlan(s: GameState, siteId: string, actor: string): Found
   const transport = mass * perT * 1.3;
   let discount = 1 - (actor === 'une' ? (s.une.institutions.sda?.effectiveness ?? 1) * 0.1 : 0);
   if (site.region === 'mars') discount *= 1 - (mod(s, 'marsDiscount') ?? 0);
-  return { ok: true, facilities: pkg, mass, cost: cost * discount, transport: transport * discount, crew: (site.kind === 'orbital' ? 6 : 8) + Math.ceil(crewExtra), reachableBy };
+  return { ok: true, facilities: pkg, mass, cost: cost * discount, transport: transport * discount, crew: crewNeeded, reachableBy };
 }
 
 /** Local propellant production for a base that ships must refuel at, with the power to run it. */
@@ -132,12 +149,25 @@ export function foundSettlement(s: GameState, siteId: string, actor: string, nam
   const st = createSettlement(s, siteId, nm, actor, sponsors, 'outpost');
   for (const p of plan.facilities) addFacility(st, p.type, actor, p.count, s.day);
   addAdults(st.pop, plan.crew);
-  // Twelve months of consumables, plus seed hydrogen for Sabatier propellant production
-  st.stock = { oxygen: plan.crew * 0.35, water: plan.crew * 2.5, food: plan.crew * 0.5, supplies: plan.crew * 0.15, nitrogen: 1, phosphorus: 0.5 };
+  // Consumables and spare parts to last until a supply line is running: eighteen months near
+  // Earth, four years beyond it, where the first resupply waits for ships and a launch window
+  const far = site.region !== 'earthOrbit' && site.region !== 'luna';
+  const yrs = far ? 4 : 1.5;
+  st.stock = { oxygen: plan.crew * 0.35 * yrs, water: plan.crew * 2.5 * yrs, food: plan.crew * 0.5 * yrs, supplies: plan.crew * 0.15 * yrs, nitrogen: yrs, phosphorus: 0.5 * yrs };
+  for (const p of plan.facilities) {
+    const m = FACILITY[p.type]?.maintenance ?? {};
+    for (const g in m) st.stock[g] = (st.stock[g] ?? 0) + m[g] * p.count * yrs;
+    // Farms far from Earth land with twenty years of nutrients
+    if (far && p.type === 'greenhouse') {
+      st.stock.nitrogen += 0.5 * p.count * 20;
+      st.stock.phosphorus += 0.15 * p.count * 20;
+    }
+  }
   if (plan.facilities.some((p) => p.type === 'sabatierReactor')) st.stock.hydrogen = 20;
   if (plan.facilities.some((p) => p.type === 'propellantPlant' || p.type === 'sabatierReactor')) st.stock.propellant = 150;
   const reactors = plan.facilities.filter((p) => p.type === 'fissionReactor').reduce((a, p) => a + p.count, 0);
-  if (reactors > 0) st.stock.reactorFuel = reactors * (FACILITY.fissionReactor.recipe?.in.reactorFuel ?? 0.05) * 5;
+  // Reactor fuel is light: far bases land with twenty years of it
+  if (reactors > 0) st.stock.reactorFuel = reactors * (FACILITY.fissionReactor.recipe?.in.reactorFuel ?? 0.05) * (far ? 20 : 5);
   initSettlementFactions(s, st);
   const who = actor === 'une' ? 'The Solar Development Authority' : s.nations[actor]?.name ?? s.corporations[actor]?.name ?? actor;
   addHistory(s, `${nm} founded`, `${who} establishes ${nm} at ${site.name}. It is delivered by ${plan.reachableBy} and staffed by ${plan.crew} pioneers.`, 'colony', site.region === 'luna' || site.region === 'earthOrbit' ? 2 : 3, [st.id]);
@@ -161,6 +191,19 @@ export function statusRequirements(s: GameState, st: Settlement, next: string): 
       return { ok: true, cost: 0 };
     default:
       return { ok: false, reason: 'Unknown status.', cost: 0 };
+  }
+}
+
+/**
+ * An outpost that has grown into a small town is administered as a federal territory as a
+ * matter of routine. Without this step families cannot settle and the base can only shrink.
+ */
+export function routineStatusMonthly(s: GameState): void {
+  for (const id of Object.keys(s.settlements).sort()) {
+    const st = s.settlements[id];
+    if (st.status === 'outpost' && popOf(st) >= 40 && s.day - st.founded > 365 * 2) {
+      changeStatus(s, st, 'territory', 'Routine designation of an established outpost.');
+    }
   }
 }
 

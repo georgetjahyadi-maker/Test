@@ -115,50 +115,31 @@ The whole game ships in this one build, not as the plan's separate phased releas
 
 ## Balance status
 
-These results come from the headless autoplayer (every domain delegated, seed `helios`):
+Results from the headless autoplayer (every domain delegated, seed `helios`, 140 years):
 
 | Milestone | Year | Plan target |
 |---|---|---|
 | UNE Lunar Base | 2048 | |
-| Cislunar Propellant Economy | 2050 | |
-| Permanent Lunar Civilization | 2065 | 2058–2070 |
-| First Asteroid Mine | 2079 | |
-| Humans on Mars | 2084 | 2080–2110 |
-| Beyond the Snow Line | 2110 | |
-| First Light (first Helios collector) | 2148 | |
-| Autonomous Industrial Civilization | 2163 | |
-| One Million Beyond Earth | 2175 | |
-| Million Dyson Collectors | 2190 | |
+| Cislunar Propellant Economy | 2054 | |
+| Permanent Lunar Civilization | 2060 | 2058–2070 |
+| Humans on Mars | 2116 | 2080–2110 |
+| First Asteroid Mine | 2118 | |
+| First Light (first Helios collector) | 2143 | |
+| One Million Beyond Earth | 2149 | |
+| Autonomous Industrial Civilization | 2153 | |
 
-- Seeds `alpha`, `beta` and `gamma` put Permanent Lunar Civilization in 2066–2067 and
-  Humans on Mars in 2080–2090. They pass a million people beyond Earth between 2145 and
-  2185.
-- The off-world population grows every decade: about 40,000 by 2087, 220,000 by 2107,
-  1.2 million by 2187 and 15 million by 2297. There are no system-wide collapses, and UNE
-  and colonial finances stay bounded.
-- The Secretariat completes six grand projects by 2240: the planetary defense array,
-  the Lunar Export Network, a launch loop, the solar gravitational lens telescope, an
-  orbital ring and an interstellar probe. Launch prices fall from 150,000 to about 5,000
-  credits a tonne.
-- The Helios swarm passes a million collectors around 2190 and reaches about 18 million
-  collectors and 90 PW by 2270, where new production balances failures. The Secretariat
-  redesigns its collector as technology improves.
-- A 250-year campaign runs headless in about two and a half minutes, and its save is about
-  1.8 MB of JSON (340 KB gzipped). A 500-year campaign to 2548 takes under six minutes,
-  ends with about 68 million people beyond Earth, and saves to 2.6 MB (410 KB gzipped).
+- The off-world population reaches about 58,000 by 2087, 255,000 by 2107 and 4.3 million
+  by 2187. Of 27 settlements in 2187, 5 are empty and 2 have poor wellbeing.
+- A player who keeps the default delegation and founds bases on the Moon, at L1, in Mars
+  orbit and on Mars in the first few years sees all of them survive and grow for 50 years.
 
 Known weaknesses:
 
-- Most people end up in cislunar space. Mars, the belt and the outer system grow slowly
-  because interplanetary freight costs 0.3–1 million credits a tonne. Many far outposts
-  stay small or empty.
-- Equatorial lunar bases such as Tranquility and Procellarum go through recurring power
-  and supply crises and have poor wellbeing late in the game.
-- The swarm captures only about 10⁻¹⁰ of the Sun's output by 2300. Collector output is
-  limited by lunar launch capacity and by electronics, and Mercury industry rarely
-  develops.
-- Off-world GDP swings with the regional price regime. Goods that are dear while imported
-  become nearly free once a region makes a surplus.
-- In a hands-off game, where the player keeps only the default delegation, growth is much
-  slower than for the autoplayer. That is intended: the player is expected to found
-  settlements and pass laws.
+- The autoplayer now reaches Mars late (2116), outside the plan's target. A player can
+  found Mars bases from about 2050.
+- Ceres and other belt sites can be founded one-way but cannot be kept supplied with the
+  early ships (round trips take over six years), so a base there still dies out.
+- Most people end up in cislunar space, and the swarm captures only a tiny share of the
+  Sun's output by 2300.
+- The figures in this section come from 140-year runs. The 250- and 500-year runs have
+  not been repeated since the colony survival fixes.

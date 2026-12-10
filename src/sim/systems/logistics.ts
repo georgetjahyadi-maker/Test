@@ -248,7 +248,9 @@ export function computeNeeds(s: GameState): void {
       // The next six weeks of use (and what shuttles pass on) ship before reserve top-ups
       const soon = Math.min(Math.max(0, n), Math.max(0, net) * 1.5 + (fwd[g] ?? 0) - have);
       if (soon > 1e-3) urgent[g] = soon;
-      const spare = (st.stock[g] ?? 0) - Math.max(0, net) * reserve - (constr[g] ?? 0);
+      let spare = (st.stock[g] ?? 0) - Math.max(0, net) * reserve - (constr[g] ?? 0);
+      // A hub passes on what its shuttles asked for instead of keeping it all as its own reserve
+      if ((fwd[g] ?? 0) > 0) spare = Math.max(spare, Math.min((st.stock[g] ?? 0) * 0.5, fwd[g]));
       if (spare > 1e-3) surplus[g] = spare;
     }
     // Ensure new settlements with no history keep minimum life reserves

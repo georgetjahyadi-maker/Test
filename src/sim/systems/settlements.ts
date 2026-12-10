@@ -2,7 +2,7 @@
 // maintenance, construction, population, closure and local economy.
 import type { GameState, Settlement, FacilityGroup, Stock } from '../types';
 import { FACILITY, SKILLED_OCCUPATIONS } from '../content/facilities';
-import { GOOD, PER_CAPITA } from '../content/goods';
+import { GOOD, PER_CAPITA, GOOD_PRIORITY } from '../content/goods';
 import { solarFluxFactor, BODY } from '../content/bodies';
 import { SITE } from '../content/sites';
 import { clamp } from '../core/util';
@@ -23,6 +23,7 @@ const CATEGORY_ORDER: Record<string, number> = { energy: 0, mining: 1, processin
 const ESSENTIAL = new Set(['habitat', 'lifeSupport', 'civic', 'food']);
 const CRITICAL_UPKEEP = new Set(['lifeSupport', 'energy', 'food', 'habitat']);
 /** Plants that win residents' water and air get spare parts first too. */
+const LABOR_FIRST = new Set(['lifeSupport', 'energy', 'food', 'habitat', 'infrastructure', 'civic']);
 const LIFE_PLANTS = new Set(['iceMine', 'electrolysisPlant', 'regolithRefinery', 'atmosphereProcessor']);
 const PROPELLANT_GOODS = new Set(['propellant', 'hydrogen', 'argon']);
 
@@ -111,6 +112,8 @@ function updateSettlement(s: GameState, st: Settlement): void {
   for (const g in st.consumption) prevUse[g] = (prevUse[g] ?? 0) + st.consumption[g];
   for (const g in st.exports) prevUse[g] = (prevUse[g] ?? 0) + st.exports[g];
   for (const g in st.routeDraw) prevUse[g] = (prevUse[g] ?? 0) + st.routeDraw[g];
+  // Oxygen won locally last month: what liquefaction plants may count on
+  let loxOxygenLeft = st.production.oxygen ?? 0;
   st.production = {};
   st.consumption = {};
   st.shortfall = {};
@@ -121,7 +124,7 @@ function updateSettlement(s: GameState, st: Settlement): void {
 
   // ---------------------------------------------------------------- Aggregates
   let housing = 0, shieldH = 0, gravH = 0, storage = 2000, propStore = 500, landing = 0, massDriver = 0, shipyard = 0;
-  let medical = 0, civic = 0, security = 0, beam = 0, lsCap = 0, storageMWh = 0, education = 0, hubs = 0, jobsRaw = 0, skilledRaw = 0;
+  let medical = 0, civic = 0, security = 0, beam = 0, lsCap = 0, storageMWh = 0, education = 0, hubs = 0, jobsRaw = 0, skilledRaw = 0, vitalJobsRaw = 0;
   for (const f of st.facilities) {
     const def = FACILITY[f.type];
     if (!def || f.count <= 0) continue;
@@ -149,6 +152,7 @@ function updateSettlement(s: GameState, st: Settlement): void {
       const j = jobsOf(def);
       jobsRaw += j.total * n;
       skilledRaw += j.skilled * n;
+      if (LABOR_FIRST.has(def.category) || LIFE_PLANTS.has(f.type)) vitalJobsRaw += j.total * n;
     }
   }
   st.housing = housing;
@@ -181,6 +185,11 @@ function updateSettlement(s: GameState, st: Settlement): void {
   // Services, construction, administration, education and health employ much of the population
   const serviceJobs = workforce * 0.75;
   const laborRatio = jobs > 0 ? Math.min(1, workforce / jobs) : 1;
+  // A short-handed base staffs life support, power, farms and its port before anything else
+  const vitalJobs = vitalJobsRaw * jobFactor;
+  const vitalLabor = vitalJobs > 0 ? Math.min(1, workforce / vitalJobs) : 1;
+  const otherLabor = jobs - vitalJobs > 0 ? clamp((workforce - vitalJobs) / (jobs - vitalJobs), 0, 1) : 1;
+  const laborFor = (f: FacilityGroup) => (LABOR_FIRST.has(FACILITY[f.type]?.category) || LIFE_PLANTS.has(f.type) ? vitalLabor : otherLabor);
   const skilledWorkers = workforce * st.pop.educated;
   const skillRatio = skilledJobs > 0 ? Math.min(1, skilledWorkers / skilledJobs) : 1;
   st.jobs = jobs;
@@ -258,7 +267,7 @@ function updateSettlement(s: GameState, st: Settlement): void {
       out *= ratio;
       f.limiting = ratio < 0.99 ? 'Fuel shortage' : undefined;
     }
-    const laborR = jobsOf(def).total > 0 ? laborRatio : 1;
+    const laborR = jobsOf(def).total > 0 ? laborFor(f) : 1;
     out *= Math.min(1, 0.5 + laborR * 0.5);
     f.utilization = def.gen > 0 ? out / Math.max(1e-9, def.gen * f.count) : 1;
     gen += out;
@@ -296,7 +305,7 @@ function updateSettlement(s: GameState, st: Settlement): void {
     }
     const energyR = def.power <= 0 ? 1 : ESSENTIAL.has(def.category) ? essRatio : indRatio;
     const j = jobsOf(def);
-    let laborR = j.total > 0 ? laborRatio : 1;
+    let laborR = j.total > 0 ? laborFor(f) : 1;
     if (j.skilled > 0) laborR *= Math.pow(skillRatio, j.skilled / j.total);
     const condR = Math.min(1, f.condition * 1.1);
     let util = Math.min(energyR, laborR, condR);
@@ -359,7 +368,17 @@ function updateSettlement(s: GameState, st: Settlement): void {
         }
       }
       // Workshops ask for inputs too while residents go short of supplies
-      const critical = def.category === 'food' || def.category === 'lifeSupport' || f.type === 'loxPlant' || (f.type === 'fabShop' && ((st.flags.shortSupplies as number) ?? 0) > 0.02);
+      const critical = def.category === 'food' || def.category === 'lifeSupport' || (f.type === 'fabShop' && ((st.flags.shortSupplies as number) ?? 0) > 0.02);
+      // A liquefaction plant only counts for as much as local oxygen production can feed it.
+      // Oxygen is never shipped in to make propellant: only the hydrogen is.
+      let loxFed = 0;
+      if (f.type === 'loxPlant') {
+        const needO2 = def.recipe.in.oxygen * scale;
+        loxFed = needO2 > 0 ? Math.min(1, loxOxygenLeft / needO2) : 0;
+        loxOxygenLeft -= needO2 * loxFed;
+        const lacking = Math.max(0, loxFed - ratio);
+        if (lacking > 0.001) (st.shortfall ??= {}).hydrogen = (st.shortfall!.hydrogen ?? 0) + def.recipe.in.hydrogen * scale * lacking;
+      }
       for (const g in def.recipe.in) {
         const t = take(st, g, def.recipe.in[g] * scale * ratio);
         inValue += t * priceOf(g);
@@ -371,7 +390,7 @@ function updateSettlement(s: GameState, st: Settlement): void {
         put(st, g, amt);
         outValue += amt * priceOf(g);
         // A liquefaction plant waiting on hydrogen still makes this a refuelling point to plan around
-        if (f.type === 'loxPlant' && ratio < 0.999) idle[g] = (idle[g] ?? 0) + def.recipe.out[g] * scale * (1 - ratio);
+        if (f.type === 'loxPlant' && loxFed > ratio) idle[g] = (idle[g] ?? 0) + def.recipe.out[g] * scale * (loxFed - ratio);
       }
       if (ratio < 0.99 && scale > 0) limiting = LIFE_RESERVED.has(worst) && (st.stock[worst] ?? 0) > 0 ? `${GOOD[worst]?.name ?? worst} reserved for residents` : `Short of ${GOOD[worst]?.name ?? worst}`;
       util *= ratio;
@@ -416,8 +435,10 @@ function updateSettlement(s: GameState, st: Settlement): void {
       ratio = Math.min(ratio, got / nd);
     }
     if (ratio >= 0.95) f.condition = Math.min(1, f.condition + (1 - f.condition) * 0.12);
-    else f.condition = Math.max(0.05, f.condition - 0.02 * (1 - ratio) - 0.001);
-    f.condition = Math.max(0.05, f.condition - 0.0004);
+    // Habitats and life support are patched and cannibalised to keep running, however badly
+    const floor = def.housing || def.lifeSupportCapacity ? 0.3 : 0.05;
+    if (ratio < 0.95) f.condition = Math.max(floor, f.condition - 0.02 * (1 - ratio) - 0.001);
+    f.condition = Math.max(floor, f.condition - 0.0004);
   };
   for (const f of sorted) if (critical(f)) maintain(f);
 
@@ -513,11 +534,21 @@ function updateSettlement(s: GameState, st: Settlement): void {
     for (const g of PROPELLANT_GOODS) if (st.stock[g]) st.stock[g] *= k;
   }
   if (total > st.storageCap) {
-    // Discard lowest-value bulk first, but residents' water, air, food and supplies last
-    const keep = (g: string) => (LIFE_RESERVED.has(g) || g === 'supplies' ? 1 : 0);
-    const goods = Object.keys(st.stock).filter((g) => !PROPELLANT_GOODS.has(g)).sort((a, c) => keep(a) - keep(c) || (GOOD[a]?.price ?? 0) - (GOOD[c]?.price ?? 0));
     let excess = total - st.storageCap;
-    for (const g of goods) {
+    const cheapestFirst = (a: string, c: string) => (GOOD[a]?.price ?? 0) - (GOOD[c]?.price ?? 0) || (a < c ? -1 : 1);
+    const goods = Object.keys(st.stock).filter((g) => !PROPELLANT_GOODS.has(g));
+    // What overflows is whatever piled up beyond a year of use: a mine's surplus ore or water,
+    // never the reactor fuel, spare parts and rations a small base cannot replace
+    const kept = (g: string) => Math.max(GOOD_PRIORITY[g] !== undefined ? 60 : 20, ((prevUse[g] ?? 0) + (st.consumption[g] ?? 0)) * 12 + (st.demand[g] ?? 0));
+    for (const g of [...goods].sort(cheapestFirst)) {
+      if (excess <= 0) break;
+      const cut = Math.min(Math.max(0, st.stock[g] - kept(g)), excess);
+      st.stock[g] -= cut;
+      excess -= cut;
+    }
+    // Still over: the biggest pile spills, so a few tonnes of fuel or parts are never
+    // thrown out to make room for bulk
+    for (const g of goods.sort((a, c) => st.stock[c] - st.stock[a] || cheapestFirst(a, c))) {
       if (excess <= 0) break;
       const cut = Math.min(st.stock[g], excess);
       st.stock[g] -= cut;

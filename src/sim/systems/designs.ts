@@ -78,7 +78,10 @@ export function planFor(s: GameState, d: VehicleDesign, originNode: string, dest
   // would have to deliver its own return propellant, which feeds back on itself.
   const destId = settlementAtNode(s, destNode);
   const dest = destId ? s.settlements[destId] : undefined;
-  const destOk = !propType || !dest || !!dest.flags.earthHub || netProducer(dest, propType);
+  // A base with its own propellant plant and fuel in the tanks stays reachable through a bad
+  // patch; otherwise one power cut would strand it for good.
+  const hasPlant = !!dest && dest.facilities.some((f) => f.count > 0 && (f.type === 'propellantPlant' || f.type === 'sabatierReactor'));
+  const destOk = !propType || !dest || !!dest.flags.earthHub || netProducer(dest, propType) || (hasPlant && (dest.stock[propType] ?? 0) >= 100);
   const refuelAt = (n: string) => n === originNode || (!!forceRefuel && forceRefuel.includes(n)) || (!(noRefuel && noRefuel.includes(n)) && (n !== destNode || destOk) && base(n));
   return planRoute(stats, originNode, destNode, {
     aerocaptureTech: !!s.tech.aerocapture?.known,
