@@ -57,12 +57,15 @@ runtime and the save size.
   design is checked against the rocket equation, thrust-to-weight on each surface, power
   and waste heat, crew endurance and reliability. Routes are planned leg by leg with
   refuelling points.
-- **Ships in 2.5D.** Each design is built into a lit 3D model from its own parts list:
+- **Ships in 2.5D.** Each design is built into a low-poly 3D model from its own parts list:
   engine bells, aerospikes and ion grids, tank stacks or clusters, container racks, spin
   rings, gardens, radiator and solar wings, heat shields, landing legs, turrets and sails.
-  Change a component and the ship changes with it. In the designer you can turn the ship,
-  zoom, switch the engines on, and click any part to select it. Hull paint, markings and
-  tank layout are yours to choose and are saved with the design.
+  Ships are drawn as flat facets on the same chunky pixel grid as the globes. Change a
+  component and the ship changes with it. In the designer you can turn the ship, zoom,
+  switch the engines on, and click any part to select it. Hull paint, markings and tank
+  layout are yours to choose and are saved with the design.
+- **Pixel faces.** Every leader, executive and governor has a face of their own, shown
+  as a small grid of square pixels. Age, name, home culture and office decide who you see.
 - **A designer that explains itself.** A status strip shows which basic systems are in
   order. The design review lists what is wrong, why it matters and one-click fixes, each
   tried against the engineering model before it is offered ("Short of power by 2 MW: add
@@ -145,8 +148,8 @@ src/sim       Pure TypeScript simulation: no DOM, no rendering, runs in Node or 
 src/worker    The simulation worker: time control and state snapshots
 src/client    Worker client and IndexedDB save storage (gzip)
 src/render    Canvas 2D rendering: solar map, surface globes, world map, planets and
-              colonies, plus a small software 3D renderer for ships (mesh builder,
-              z-buffered rasteriser, per-pixel lighting, part picking)
+              colonies, pixel portraits, plus a small software 3D renderer for ships
+              (mesh builder, z-buffered rasteriser, flat-faceted lighting, part picking)
 src/ui        React panels
 tests         Vitest suites
 tools         Headless campaign runner

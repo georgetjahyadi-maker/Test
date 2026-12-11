@@ -1,6 +1,7 @@
-// Procedural portraits of named characters, painted with smooth Canvas 2D paths and gradients.
-// A face is derived deterministically from the character id; name, culture, role and age steer it.
-// Everything is laid out in a 192×240 design space and scaled to the requested pixel size.
+// Procedural portraits of named characters. A face is derived deterministically from the
+// character id; name, culture, role and age steer it. The face is first drawn with Canvas 2D
+// paths and gradients in a 192×240 design space, then reduced to the small grid of square
+// pixels the game shows (see pixelPortrait at the end of the file).
 
 import { hashStr, prng, mix, type RGB } from './pixel';
 import { NAME_POOLS } from '../sim/content/misc';
@@ -2712,5 +2713,55 @@ export function portraitCanvas(spec: PortraitSpec, px = W): HTMLCanvasElement {
   paint(g, c.width / W, rs);
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
   cache.set(key, c);
+  return c;
+}
+
+// The painting is only a source: the game shows it as a small grid of square pixels.
+const SRC_W = 160;
+/** The part of the painting kept, as fractions of its width and height: the head and the top of the shoulders. */
+const CROP = { x: 0.1, y: 0.07, w: 0.8, h: 0.8 };
+const pixelCache = new Map<string, HTMLCanvasElement>();
+
+/**
+ * A character's face as pixel art, `cols` pixels wide and `cols * PORTRAIT_ASPECT` tall.
+ * Show it enlarged without smoothing. The canvas is cached and shared: do not mutate it.
+ */
+export function pixelPortrait(spec: PortraitSpec, cols = 32): HTMLCanvasElement {
+  const w = Math.max(8, Math.round(cols)), h = Math.round(w * PORTRAIT_ASPECT);
+  const rs = resolve(spec);
+  const key = [rs.id, rs.name ?? '', rs.age, rs.culture, rs.role, rs.alive ? 1 : 0, w].join('|');
+  const hit = pixelCache.get(key);
+  if (hit) return hit;
+  const src = portraitCanvas(spec, SRC_W);
+  const sx = Math.round(src.width * CROP.x), sy = Math.round(src.height * CROP.y);
+  const sw = Math.round(src.width * CROP.w), sh = Math.round(src.height * CROP.h);
+  const from = src.getContext('2d')!.getImageData(sx, sy, sw, sh).data;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(w, h);
+  // Each pixel is the average of the patch of painting beneath it
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.floor((y * sh) / h), y1 = Math.max(y0 + 1, Math.floor(((y + 1) * sh) / h));
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.floor((x * sw) / w), x1 = Math.max(x0 + 1, Math.floor(((x + 1) * sw) / w));
+      let r = 0, gg = 0, b = 0;
+      for (let yy = y0; yy < y1; yy++) {
+        for (let xx = x0; xx < x1; xx++) {
+          const i = (yy * sw + xx) * 4;
+          r += from[i]; gg += from[i + 1]; b += from[i + 2];
+        }
+      }
+      const n = (y1 - y0) * (x1 - x0), o = (y * w + x) * 4;
+      img.data[o] = r / n;
+      img.data[o + 1] = gg / n;
+      img.data[o + 2] = b / n;
+      img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  if (pixelCache.size >= CACHE_MAX) pixelCache.delete(pixelCache.keys().next().value as string);
+  pixelCache.set(key, c);
   return c;
 }

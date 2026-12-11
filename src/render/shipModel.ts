@@ -99,8 +99,13 @@ function clusterPositions(count: number, r: number): { pos: [number, number][]; 
   return { pos, R: rr + r };
 }
 
-export function buildShipMesh(d: ShipSpec, lod: 'full' | 'low' = 'full'): ShipMesh {
+/**
+ * `low` is the model the game shows: few enough faces that each one reads as a facet.
+ * `full` is the same ship with rounder sections.
+ */
+export function buildShipMesh(d: ShipSpec, lod: 'full' | 'low' = 'low'): ShipMesh {
   const b = new MeshBuilder();
+  b.coarse = lod === 'low';
   const n = (id: string) => Math.max(0, Math.floor(d.components[id] ?? 0));
   const ids = Object.keys(d.components).filter((id) => COMPONENT[id] && n(id) > 0).sort();
   const byCat = (cat: string) => ids.filter((id) => COMPONENT[id].category === cat);

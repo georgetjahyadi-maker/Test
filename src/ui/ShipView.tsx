@@ -1,10 +1,9 @@
 // Ship pictures for the interface: thumbnails for lists, and an interactive 2.5D viewport
-// that can be turned, zoomed and clicked to pick out individual components.
+// that can be turned, zoomed and clicked to pick out individual components. Every picture
+// is drawn small and shown enlarged, pixel for pixel, like the globes.
 import React, { useEffect, useRef, useState } from 'react';
-import { DEFAULT_VIEW, paintGlows, partImage, shipImage, shipKey, shipMesh, type ShipLike } from '../render/ships';
+import { DEFAULT_VIEW, SHIP_PX, SHIP_STYLE, paintGlows, partImage, shipImage, shipKey, shipMesh, type ShipLike } from '../render/ships';
 import { renderMesh, type Frame, type ShipMesh } from '../render/ship3d';
-
-const dpr = () => Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
 
 // Pictures are drawn a few per frame so a long list never freezes the page.
 type Job = { run: () => void; dead: boolean };
@@ -29,13 +28,13 @@ function enqueue(run: () => void): Job {
   return j;
 }
 
+/** Fill a canvas with a picture made at ship-pixel size; CSS then enlarges it without smoothing. */
 function useLazyPicture(make: (w: number, h: number) => HTMLCanvasElement, key: string, width: number, height: number) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const k = dpr();
-    const w = Math.round(width * k), h = Math.round(height * k);
+    const w = Math.max(8, Math.round(width / SHIP_PX)), h = Math.max(8, Math.round(height / SHIP_PX));
     const job = enqueue(() => {
       if (c.width !== w || c.height !== h) {
         c.width = w;
@@ -52,16 +51,16 @@ function useLazyPicture(make: (w: number, h: number) => HTMLCanvasElement, key: 
   return ref;
 }
 
-/** A small rendered picture of a design. */
+/** A small picture of a design. */
 export function ShipThumb({ design, width = 128, height = 60, engines = false, style, title }: { design: ShipLike; width?: number; height?: number; engines?: boolean; style?: React.CSSProperties; title?: string }) {
   const ref = useLazyPicture((w, h) => shipImage(design, w, h, engines), `${shipKey(design)}|${engines}`, width, height);
-  return <canvas ref={ref} title={title} style={{ width, height, display: 'block', ...style }} />;
+  return <canvas ref={ref} className="pixel" title={title} style={{ width, height, display: 'block', ...style }} />;
 }
 
-/** A rendered picture of one component on its own. */
-export function PartThumb({ id, width = 76, height = 50, style }: { id: string; width?: number; height?: number; style?: React.CSSProperties }) {
+/** A picture of one component on its own. */
+export function PartThumb({ id, width = 88, height = 58, style }: { id: string; width?: number; height?: number; style?: React.CSSProperties }) {
   const ref = useLazyPicture((w, h) => partImage(id, w, h), id, width, height);
-  return <canvas ref={ref} style={{ width, height, display: 'block', flex: 'none', ...style }} />;
+  return <canvas ref={ref} className="pixel" style={{ width, height, display: 'block', flex: 'none', ...style }} />;
 }
 
 const PRESETS: { id: string; label: string; yaw: number; pitch: number }[] = [
@@ -76,11 +75,7 @@ interface Base {
   frame: Frame;
   mesh: ShipMesh;
   image: ImageData;
-  /** True when the frame is a quick preview stretched to the canvas. */
-  rough: boolean;
 }
-
-let scratch: HTMLCanvasElement | null = null;
 
 /** Tint the chosen component, outline it, and let the rest of the ship step back. */
 function highlighted(base: Base, comp: string): ImageData {
@@ -95,8 +90,7 @@ function highlighted(base: Base, comp: string): ImageData {
       const i = y * W + x, o = i * 4;
       const m = on[part[i] + 1];
       if (m) {
-        const edge = (x > 0 && !on[part[i - 1] + 1]) || (x < W - 1 && !on[part[i + 1] + 1]) || (y > 0 && !on[part[i - W] + 1]) || (y < H - 1 && !on[part[i + W] + 1])
-          || (x > 1 && !on[part[i - 2] + 1]) || (x < W - 2 && !on[part[i + 2] + 1]) || (y > 1 && !on[part[i - 2 * W] + 1]) || (y < H - 2 && !on[part[i + 2 * W] + 1]);
+        const edge = (x > 0 && !on[part[i - 1] + 1]) || (x < W - 1 && !on[part[i + 1] + 1]) || (y > 0 && !on[part[i - W] + 1]) || (y < H - 1 && !on[part[i + W] + 1]);
         if (edge) {
           out[o] = 120; out[o + 1] = 232; out[o + 2] = 255; out[o + 3] = 255;
         } else {
@@ -146,60 +140,30 @@ export function ShipViewport({ design, height = 380, selected, onSelect, countOf
     return () => ro.disconnect();
   }, []);
 
+  const fw = Math.max(40, Math.ceil(width / SHIP_PX)), fh = Math.max(40, Math.ceil(height / SHIP_PX));
+
   const present = () => {
     const c = canvas.current, b = base.current;
     if (!c || !b) return;
     const g = c.getContext('2d')!;
     const comp = hiRef.current;
-    if (b.rough) {
-      // A quick frame at reduced size, stretched over the canvas while the ship is moving
-      scratch ??= document.createElement('canvas');
-      if (scratch.width !== b.frame.width || scratch.height !== b.frame.height) {
-        scratch.width = b.frame.width;
-        scratch.height = b.frame.height;
-      }
-      const sg = scratch.getContext('2d')!;
-      sg.putImageData(b.image, 0, 0);
-      if (engines) paintGlows(sg, b.frame);
-      g.clearRect(0, 0, c.width, c.height);
-      g.imageSmoothingEnabled = true;
-      g.drawImage(scratch, 0, 0, c.width, c.height);
-      return;
-    }
     g.putImageData(comp ? highlighted(b, comp) : b.image, 0, 0);
     if (engines) paintGlows(g, b.frame);
   };
 
-  // Redraw: a quick rough frame at once, the full-quality one as soon as things hold still
+  // The frame is small enough to redraw outright on every change
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    const k = dpr();
-    const W = Math.max(60, Math.round(width * k)), H = Math.max(60, Math.round(height * k));
-    if (c.width !== W || c.height !== H) {
-      c.width = W;
-      c.height = H;
+    if (c.width !== fw || c.height !== fh) {
+      c.width = fw;
+      c.height = fh;
     }
-    const opts = { yaw: view.yaw, pitch: view.pitch, zoom: view.zoom, enginesOn: engines };
-    const rough = () => {
-      const q = Math.min(1, 420 / width);
-      const fw = Math.max(40, Math.round(width * q)), fh = Math.max(40, Math.round(height * q));
-      const mesh = shipMesh(design, 'low');
-      const frame = renderMesh(mesh, fw, fh, { ...opts, ss: 1 });
-      base.current = { frame, mesh, image: new ImageData(frame.rgba as Uint8ClampedArray<ArrayBuffer>, fw, fh), rough: true };
-      present();
-    };
-    const fine = () => {
-      const mesh = shipMesh(design, 'full');
-      const frame = renderMesh(mesh, W, H, { ...opts, ss: W * H > 700000 ? 1 : 2 });
-      base.current = { frame, mesh, image: new ImageData(frame.rgba as Uint8ClampedArray<ArrayBuffer>, W, H), rough: false };
-      present();
-    };
-    if (moving || !base.current || base.current.rough) rough();
-    if (moving) return;
-    const t = setTimeout(fine, base.current && !base.current.rough ? 0 : 90);
-    return () => clearTimeout(t);
-  }, [key, view, engines, width, height, moving]);
+    const mesh = shipMesh(design);
+    const frame = renderMesh(mesh, fw, fh, { ...SHIP_STYLE, yaw: view.yaw, pitch: view.pitch, zoom: view.zoom, enginesOn: engines });
+    base.current = { frame, mesh, image: new ImageData(frame.rgba as Uint8ClampedArray<ArrayBuffer>, fw, fh) };
+    present();
+  }, [key, view, engines, fw, fh]);
 
   useEffect(present, [hi]);
 
@@ -238,8 +202,8 @@ export function ShipViewport({ design, height = 380, selected, onSelect, countOf
     <div ref={wrap} className="shipview" style={{ height }}>
       <canvas
         ref={canvas}
-        className={moving ? 'dragging' : ''}
-        style={{ width: '100%', height }}
+        className={moving ? 'pixel dragging' : 'pixel'}
+        style={{ width: fw * SHIP_PX, height: fh * SHIP_PX }}
         onPointerDown={(e) => {
           drag.current = { x: e.clientX, y: e.clientY, moved: 0 };
           (e.currentTarget as HTMLCanvasElement).setPointerCapture(e.pointerId);

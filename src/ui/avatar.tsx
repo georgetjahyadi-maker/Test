@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useClient } from '../client/client';
-import { portraitCanvas, portraitAgeBucket, PORTRAIT_ASPECT, type PortraitSpec } from '../render/portraits';
+import { pixelPortrait, portraitAgeBucket, PORTRAIT_ASPECT, type PortraitSpec } from '../render/portraits';
 import { yearFrac } from '../sim/core/time';
 import type { GameState } from '../sim/types';
 
@@ -28,26 +28,22 @@ function specKey(s: GameState | null, id: string): string {
   return JSON.stringify(spec);
 }
 
-// Browser zoom and moving between screens both change the pixel ratio, and both fire a resize.
-const onResize = (cb: () => void) => {
-  window.addEventListener('resize', cb);
-  return () => window.removeEventListener('resize', cb);
-};
-const pixelRatio = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-
-/** Portrait of a character, `size` CSS pixels wide and a quarter taller, drawn at the device pixel ratio. */
+/**
+ * A character's face as pixel art, `size` CSS pixels wide and a quarter taller. Each pixel of
+ * the face covers two or three CSS pixels, so it has the same grain as the rest of the game.
+ */
 export function Avatar({ id, size = 48 }: { id: string; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const key = useClient((c) => specKey(c.s, id));
-  const dpr = useSyncExternalStore(onResize, pixelRatio);
   const spec = useMemo(() => JSON.parse(key) as PortraitSpec, [key]);
+  const cols = Math.round(size / (size >= 84 ? 3 : 2));
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const src = portraitCanvas(spec, size * dpr);
+    const src = pixelPortrait(spec, cols);
     canvas.width = src.width;
     canvas.height = src.height;
     canvas.getContext('2d')!.drawImage(src, 0, 0);
-  }, [spec, size, dpr]);
-  return <canvas ref={ref} role="img" aria-label={spec.name ? `Portrait of ${spec.name}` : 'Portrait'} style={{ ...frame, width: size, height: Math.round(size * PORTRAIT_ASPECT) }} />;
+  }, [spec, cols]);
+  return <canvas ref={ref} className="pixel" role="img" aria-label={spec.name ? `Portrait of ${spec.name}` : 'Portrait'} style={{ ...frame, width: size, height: Math.round(size * PORTRAIT_ASPECT) }} />;
 }

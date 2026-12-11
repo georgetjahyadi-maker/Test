@@ -5,7 +5,8 @@ import { TECH } from '../src/sim/content/techs';
 import { computeDesignStats, planRoute } from '../src/sim/physics/engineering';
 import { applyFix, autoFix, diagnoseDesign, diagnoseMission, systemStatus, type DesignDraft } from '../src/sim/physics/designAdvisor';
 import { buildShipMesh } from '../src/render/shipModel';
-import { renderMesh } from '../src/render/ship3d';
+import { MeshBuilder, material, renderMesh } from '../src/render/ship3d';
+import { SHIP_STYLE } from '../src/render/ships';
 import { createGame } from '../src/sim/systems/init';
 import { applyCommand } from '../src/sim/commands';
 
@@ -51,7 +52,7 @@ describe('ship models', () => {
       const isSail = (c.isp ?? 0) >= 1e6;
       if (c.category !== 'propulsion') base.eng_methalox = 1;
       if (!isSail) base.tank_small = 1;
-      const mesh = buildShipMesh({ structure: 'aluminium', components: { ...base, [c.id]: (base[c.id] ?? 0) + 2 } }, 'full');
+      const mesh = buildShipMesh({ structure: 'aluminium', components: { ...base, [c.id]: (base[c.id] ?? 0) + 2 } });
       const part = mesh.parts.findIndex((p) => p.comp === c.id);
       expect(part, c.id).toBeGreaterThan(0);
       let owned = 0;
@@ -69,7 +70,7 @@ describe('ship models', () => {
           expect(mesh.tri.length, t.id).toBeGreaterThan(20);
         }
       }
-      const frame = renderMesh(buildShipMesh({ structure: t.structure, components: t.components }, 'low'), 96, 48, { yaw: -0.6, pitch: 0.3, ss: 1 });
+      const frame = renderMesh(buildShipMesh({ structure: t.structure, components: t.components }), 96, 48, { ...SHIP_STYLE, yaw: -0.6, pitch: 0.3 });
       let covered = 0;
       for (let i = 0; i < frame.part.length; i++) if (frame.part[i] >= 0) covered++;
       expect(covered, t.id).toBeGreaterThan(40);
@@ -78,9 +79,36 @@ describe('ship models', () => {
 
   it('the same design always produces the same picture', () => {
     const d = { structure: 'steel', components: { eng_methalox: 3, tank_large: 2, cargo_container: 4, hab_module: 1, nav_auto: 1, comm_dish: 1, dock_port: 1, pwr_solar: 2, rad_panel: 1 } };
-    const a = renderMesh(buildShipMesh(d, 'full'), 120, 64, { yaw: -0.6, pitch: 0.3, ss: 2 });
-    const b = renderMesh(buildShipMesh(d, 'full'), 120, 64, { yaw: -0.6, pitch: 0.3, ss: 2 });
+    const a = renderMesh(buildShipMesh(d), 120, 64, { ...SHIP_STYLE, yaw: -0.6, pitch: 0.3 });
+    const b = renderMesh(buildShipMesh(d), 120, 64, { ...SHIP_STYLE, yaw: -0.6, pitch: 0.3 });
     expect(Array.from(a.rgba)).toEqual(Array.from(b.rgba));
+  });
+
+  it('draws ships as flat facets with hard pixel edges', () => {
+    const b = new MeshBuilder();
+    b.cyl(0, 4, 1, 1, b.addMat(material('#c0c8d0', { spec: 0 })), { segs: 8 });
+    const mesh = b.build();
+    const tones = (flat: boolean): number => {
+      const f = renderMesh(mesh, 96, 64, { ...SHIP_STYLE, flat, yaw: 0.3, pitch: 0.4 });
+      const seen = new Set<number>();
+      for (let i = 0; i < f.part.length; i++) {
+        // No half-covered pixels: a pixel is the ship or it is empty
+        expect(f.rgba[i * 4 + 3]).toBe(f.part[i] < 0 ? 0 : 255);
+        if (f.part[i] >= 0) seen.add((f.rgba[i * 4] << 16) | (f.rgba[i * 4 + 1] << 8) | f.rgba[i * 4 + 2]);
+      }
+      return seen.size;
+    };
+    const faceted = tones(true), rounded = tones(false);
+    expect(faceted).toBeGreaterThan(2);
+    expect(faceted).toBeLessThan(rounded / 3);
+  });
+
+  it('keeps the model low-poly', () => {
+    for (const t of DESIGN_TEMPLATES) {
+      const low = buildShipMesh({ structure: t.structure, components: t.components });
+      const full = buildShipMesh({ structure: t.structure, components: t.components }, 'full');
+      expect(low.tri.length, t.id).toBeLessThan(full.tri.length * 0.75);
+    }
   });
 });
 

@@ -1,5 +1,6 @@
 // Spacecraft pictures generated from engineering designs (§50–51). The same design
 // always produces the same ship; change a component and the model changes with it.
+// Ships are drawn small and shown enlarged, so their pixels match the globes'.
 import type { Livery, ShipLayout } from '../sim/types';
 import { makeCanvas } from './pixel';
 import { buildShipMesh, type ShipSpec } from './shipModel';
@@ -15,6 +16,11 @@ export interface ShipLike {
 
 export const DEFAULT_VIEW = { yaw: -0.62, pitch: 0.34 };
 
+/** One ship pixel covers this many CSS pixels: the same grain as the globes. */
+export const SHIP_PX = 2;
+/** How the game draws a ship: flat facets and hard pixel edges, with no outline to eat into small shapes. */
+export const SHIP_STYLE = { flat: true, ss: 1, edge: 1 } as const;
+
 export function shipKey(d: ShipLike): string {
   const comps = Object.keys(d.components).sort().filter((k) => d.components[k] > 0).map((k) => `${k}:${d.components[k]}`).join(',');
   const l = d.livery;
@@ -23,7 +29,7 @@ export function shipKey(d: ShipLike): string {
 
 const meshes = new Map<string, ShipMesh>();
 
-export function shipMesh(d: ShipLike, lod: 'full' | 'low' = 'full'): ShipMesh {
+export function shipMesh(d: ShipLike, lod: 'full' | 'low' = 'low'): ShipMesh {
   const key = `${lod}|${shipKey(d)}`;
   let m = meshes.get(key);
   if (!m) {
@@ -61,9 +67,12 @@ export function paintGlows(g: CanvasRenderingContext2D, frame: Frame): void {
   g.restore();
 }
 
-/** Render a design into a canvas of the canvas's own pixel size. Returns the frame for picking. */
-export function drawShip(canvas: HTMLCanvasElement, d: ShipLike, view: ViewOpts, lod: 'full' | 'low' = 'full'): Frame {
-  const frame = renderMesh(shipMesh(d, lod), canvas.width, canvas.height, view);
+/**
+ * Draw a design into a canvas, one ship pixel per canvas pixel; show the canvas enlarged
+ * by SHIP_PX without smoothing. Returns the frame for picking.
+ */
+export function drawShip(canvas: HTMLCanvasElement, d: ShipLike, view: ViewOpts): Frame {
+  const frame = renderMesh(shipMesh(d), canvas.width, canvas.height, { ...SHIP_STYLE, ...view });
   const g = canvas.getContext('2d')!;
   g.putImageData(new ImageData(frame.rgba as Uint8ClampedArray<ArrayBuffer>, frame.width, frame.height), 0, 0);
   if (view.enginesOn !== false) paintGlows(g, frame);
@@ -72,14 +81,14 @@ export function drawShip(canvas: HTMLCanvasElement, d: ShipLike, view: ViewOpts,
 
 const images = new Map<string, HTMLCanvasElement>();
 
-/** A cached picture of a design at a given pixel size, for lists and cards. */
+/** A cached picture of a design, `width` by `height` ship pixels, for lists and cards. */
 export function shipImage(d: ShipLike, width: number, height: number, enginesOn = false): HTMLCanvasElement {
   const key = `${width}x${height}${enginesOn ? 'e' : ''}|${shipKey(d)}`;
   let c = images.get(key);
   if (!c) {
     if (images.size > 300) images.clear();
     c = makeCanvas(width, height);
-    drawShip(c, d, { ...DEFAULT_VIEW, ss: width * height < 24000 ? 3 : 2, enginesOn }, width < 200 ? 'low' : 'full');
+    drawShip(c, d, { ...DEFAULT_VIEW, enginesOn });
     images.set(key, c);
   }
   return c;
@@ -96,7 +105,7 @@ export function partMesh(id: string): ShipMesh {
     if (c?.category !== 'propulsion') host.eng_methalox = 1;
     if ((c?.isp ?? 0) < 1e6) host.tank_small = 1;
     host[id] = c?.radiator || c?.solar ? 2 : 1;
-    m = subMesh(buildShipMesh({ structure: 'aluminium', components: host }, 'full'), (p) => p.comp === id);
+    m = subMesh(buildShipMesh({ structure: 'aluminium', components: host }), (p) => p.comp === id);
     partMeshes.set(id, m);
   }
   return m;
@@ -104,13 +113,13 @@ export function partMesh(id: string): ShipMesh {
 
 const partImages = new Map<string, HTMLCanvasElement>();
 
-/** A cached picture of a single component, for the parts palette. */
+/** A cached picture of a single component, in ship pixels, for the parts palette. */
 export function partImage(id: string, width: number, height: number): HTMLCanvasElement {
   const key = `${id}|${width}x${height}`;
   let c = partImages.get(key);
   if (!c) {
     c = makeCanvas(width, height);
-    const frame = renderMesh(partMesh(id), width, height, { yaw: -0.7, pitch: 0.38, ss: 3, enginesOn: true, zoom: 0.92 });
+    const frame = renderMesh(partMesh(id), width, height, { ...SHIP_STYLE, gain: 1.25, yaw: -0.7, pitch: 0.38, enginesOn: true, zoom: 0.92 });
     c.getContext('2d')!.putImageData(new ImageData(frame.rgba as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
     partImages.set(key, c);
   }

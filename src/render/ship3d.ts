@@ -1,7 +1,7 @@
 // A small software renderer for spacecraft: meshes built from lathes, tubes, boxes and
-// panels, drawn with a depth buffer, per-pixel lighting, procedural surface detail and
-// contact shading. It has no dependency on the DOM, so sprites and the interactive
-// designer view share it.
+// panels, drawn with a depth buffer, procedural surface detail and contact shading. The
+// game draws its ships faceted and on a coarse pixel grid, to sit beside its globes.
+// It has no dependency on the DOM, so thumbnails and the interactive designer view share it.
 
 export type V3 = [number, number, number];
 
@@ -60,6 +60,8 @@ export class MeshBuilder {
   mats: Material[] = []; parts: PartInfo[] = [{ comp: '', label: 'Structure' }]; glows: Glow[] = [];
   /** Index into `parts` given to the faces added next. */
   part = 0;
+  /** Fewer rings on rounded shapes, for models that are meant to look faceted. */
+  coarse = false;
 
   addMat(m: Material): number {
     this.mats.push(m);
@@ -144,7 +146,7 @@ export class MeshBuilder {
   /** A tank or module: a cylinder with rounded ends. */
   capsule(x0: number, len: number, r: number, dome: number, m: number, o: { cy?: number; cz?: number; segs?: number } = {}): void {
     const p: number[][] = [];
-    const n = 5;
+    const n = this.coarse ? 2 : 5;
     for (let i = 0; i <= n; i++) {
       const t = ((i / n) * Math.PI) / 2;
       p.push([x0 + dome * (1 - Math.cos(t)), r * Math.sin(t)]);
@@ -158,7 +160,7 @@ export class MeshBuilder {
 
   sphere(cx: number, cy: number, cz: number, r: number, m: number, segs = 16): void {
     const p: number[][] = [];
-    const n = 10;
+    const n = this.coarse ? 6 : 10;
     for (let i = 0; i <= n; i++) {
       const t = (i / n) * Math.PI;
       p.push([cx - r * Math.cos(t), r * Math.sin(t)]);
@@ -169,7 +171,7 @@ export class MeshBuilder {
   /** A ring around the X axis: major radius R, tube radius r. */
   torus(x0: number, R: number, r: number, m: number, o: { cy?: number; cz?: number; segs?: number; ring?: number } = {}): void {
     const p: number[][] = [];
-    const n = o.ring ?? 8;
+    const n = this.coarse ? Math.min(5, o.ring ?? 5) : o.ring ?? 8;
     for (let i = 0; i <= n; i++) {
       const t = Math.PI - (i / n) * Math.PI * 2;
       p.push([x0 + r * Math.cos(t), R + r * Math.sin(t)]);
@@ -288,6 +290,12 @@ export interface ViewOpts {
   zoom?: number;
   /** Supersampling factor for smooth edges. */
   ss?: number;
+  /** Light each face as one flat plane instead of smoothing across it. */
+  flat?: boolean;
+  /** How dark the outermost pixel of the silhouette is drawn, 0..1. Defaults to 0.55; 1 leaves it alone. */
+  edge?: number;
+  /** Overall brightness, for pictures too small to carry deep shadow. Defaults to 1. */
+  gain?: number;
   /** Part index to pick out, or -1. */
   highlight?: number;
   /** Pick out every part that belongs to this component instead. */
@@ -371,6 +379,10 @@ export function renderMesh(mesh: ShipMesh, W: number, H: number, view: ViewOpts)
   const mats = mesh.mats;
   const nt = mesh.tri.length / 3;
   const glowOn = view.enginesOn !== false;
+  const flat = view.flat === true;
+  const edgeK = view.edge ?? 0.55;
+  const gain = view.gain ?? 1;
+  const invScale = 1 / scale;
   for (let t = 0; t < nt; t++) {
     let i0 = mesh.tri[t * 3], i1 = mesh.tri[t * 3 + 1], i2 = mesh.tri[t * 3 + 2];
     const dbl = (mesh.triFlag[t] & DOUBLE) !== 0;
@@ -391,7 +403,19 @@ export function renderMesh(mesh: ShipMesh, W: number, H: number, view: ViewOpts)
     const m = mats[mesh.triMat[t]];
     const part = mesh.triPart[t];
     const u0 = mesh.uv[i0 * 2], v0 = mesh.uv[i0 * 2 + 1], u1 = mesh.uv[i1 * 2], v1 = mesh.uv[i1 * 2 + 1], u2 = mesh.uv[i2 * 2], v2 = mesh.uv[i2 * 2 + 1];
-    const a0x = nx[i0], a0y = ny[i0], a0z = nz[i0], a1x = nx[i1], a1y = ny[i1], a1z = nz[i1], a2x = nx[i2], a2y = ny[i2], a2z = nz[i2];
+    let a0x = nx[i0], a0y = ny[i0], a0z = nz[i0], a1x = nx[i1], a1y = ny[i1], a1z = nz[i1], a2x = nx[i2], a2y = ny[i2], a2z = nz[i2];
+    if (flat) {
+      // The plane of the triangle itself, turned to the side its vertex normals point
+      const ex1 = (x1 - x0) * invScale, ey1 = (y0 - y1) * invScale, ez1 = z1 - z0;
+      const ex2 = (x2 - x0) * invScale, ey2 = (y0 - y2) * invScale, ez2 = z2 - z0;
+      let gx = ey1 * ez2 - ez1 * ey2, gy = ez1 * ex2 - ex1 * ez2, gz = ex1 * ey2 - ey1 * ex2;
+      const gl = Math.sqrt(gx * gx + gy * gy + gz * gz);
+      if (gl > 1e-12) {
+        const sgn = gx * (a0x + a1x + a2x) + gy * (a0y + a1y + a2y) + gz * (a0z + a1z + a2z) < 0 ? -1 / gl : 1 / gl;
+        gx *= sgn; gy *= sgn; gz *= sgn;
+        a0x = a1x = a2x = gx; a0y = a1y = a2y = gy; a0z = a1z = a2z = gz;
+      }
+    }
     // Edge functions step by constant amounts across a row
     const e0dx = y1 - y2, e1dx = y2 - y0, e2dx = y0 - y1;
     for (let py = minY; py <= maxY; py++) {
@@ -564,7 +588,8 @@ export function renderMesh(mesh: ShipMesh, W: number, H: number, view: ViewOpts)
             }
           }
           let k = 1 - Math.min(0.6, occ * 0.3);
-          if (edge) k *= 0.55;
+          if (edge) k *= edgeK;
+          k *= gain;
           let cr = cbuf[idx * 3] * k, cg = cbuf[idx * 3 + 1] * k, cb = cbuf[idx * 3 + 2] * k;
           if (anyHi) {
             if (hiMask[p + 1]) {
